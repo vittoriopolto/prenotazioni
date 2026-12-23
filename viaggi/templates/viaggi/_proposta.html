@@ -1,0 +1,22 @@
+{% load viaggi %}<article class="proposta{% if stay.booked %} prenotata{% endif %}" id="p-{{ stay.pk }}">
+  <div class="alto">
+    <div>
+      <h4>{{ stay.name }}</h4>
+      <div class="dati tenue">
+        <span><svg class="ico" aria-hidden="true"><use href="#i-{{ stay.kind }}"/></svg>{{ stay.get_kind_display }}</span>
+        {% if stay.kitchen %}<span><svg class="ico" aria-hidden="true"><use href="#i-cucina"/></svg>Cucina</span>{% endif %}
+        {% if stay.nights > 1 %}<span><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>{{ stay.nights }} notti</span>{% endif %}
+      </div>
+    </div>
+    {% if stay.price is not None %}<p class="prezzo"><b>{{ stay.price|euro }}</b>{% if stay.trip.people > 1 %}<small>{{ stay.price_per_person|euro }} a persona</small>{% endif %}</p>{% endif %}
+  </div>
+  <div class="azioni">
+    {% include "viaggi/_sito.html" %}
+    <a class="testo" href="{% url 'stay_edit' stay.pk %}">Modifica<span class="sr"> {{ stay.name }}</span></a>
+    <form method="post" action="{% url 'stay_book' stay.pk %}">{% csrf_token %}
+      {% if stay.booked %}<span class="timbro"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg>Prenotato</span>
+      <button class="testo" name="booked" value="0">Annulla</button>
+      {% else %}<button class="btn" name="booked" value="1">Segna prenotato</button>{% endif %}
+    </form>
+  </div>
+</article>

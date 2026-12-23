@@ -1,0 +1,12 @@
+{% extends "viaggi/base.html" %}{% load static %}
+{% block body %}
+<main class="porta"><form method="post">{% csrf_token %}
+  <img src="{% static 'viaggi/valigia.svg' %}" alt="">
+  <h1>Prenotazioni</h1>
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="campo"><label for="password">Password</label>
+  <input type="password" id="password" name="password" required autofocus autocomplete="current-password">
+  {% if error %}<p class="errorlist" role="alert">{{ error }}</p>{% endif %}</div>
+  <button class="btn">Entra</button>
+</form></main>
+{% endblock %}

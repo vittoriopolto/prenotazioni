@@ -1,0 +1,26 @@
+{% extends "viaggi/base.html" %}{% load static %}
+{% block body %}
+<main class="pagina stretta">
+  <header class="testata">
+    <h1>Viaggi</h1>
+    {% if upcoming or past %}<a class="btn" href="{% url 'trip_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Nuovo viaggio</a>{% endif %}
+  </header>
+  {% for message in messages %}<p class="avviso" role="status">{{ message }}</p>{% endfor %}
+  {% if upcoming %}
+  <ul class="viaggi">{% for trip in upcoming %}{% include "viaggi/_viaggio.html" %}{% endfor %}</ul>
+  {% else %}
+  <div class="vuoto">
+    <img src="{% static 'viaggi/valigia.svg' %}" alt="">
+    <h2>{% if past %}Nessun viaggio in programma{% else %}Dove si va?{% endif %}</h2>
+    <p class="tenue">Crea un viaggio con date e persone, poi scegli dove dormire ogni notte.</p>
+    {% if not past %}<a class="btn" href="{% url 'trip_new' %}">Nuovo viaggio</a>{% endif %}
+  </div>
+  {% endif %}
+  {% if past %}
+  <section class="passati">
+    <h2 class="titoletto">Passati</h2>
+    <ul class="viaggi">{% for trip in past %}{% include "viaggi/_viaggio.html" %}{% endfor %}</ul>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

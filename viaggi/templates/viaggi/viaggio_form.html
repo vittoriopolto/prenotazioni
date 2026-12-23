@@ -1,0 +1,32 @@
+{% extends "viaggi/base.html" %}
+{% block title %}{% if trip %}Modifica {{ name }}{% else %}Nuovo viaggio{% endif %}{% endblock %}
+{% block body %}
+<main class="pagina modulo">
+  <a class="indietro" href="{% if trip %}{% url 'trip' trip.pk %}{% else %}{% url 'home' %}{% endif %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>{% if trip %}{{ name }}{% else %}Viaggi{% endif %}</a>
+  <h1>{% if trip %}Modifica viaggio{% else %}Nuovo viaggio{% endif %}</h1>
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    {% include "viaggi/_campo.html" with field=form.destination %}
+    <div class="due">
+      {% include "viaggi/_campo.html" with field=form.start %}
+      {% include "viaggi/_campo.html" with field=form.end %}
+    </div>
+    {% include "viaggi/_campo.html" with field=form.people %}
+    <div class="campo">
+      <label for="id_image">Immagine</label>
+      <img class="anteprima" alt="" {% if trip.image %}src="{% url 'photo' trip.image.name %}"{% else %}hidden{% endif %}>
+      <input type="file" name="image" id="id_image" accept="image/*">
+      {{ form.image.errors }}
+      {% if not trip.image %}<p class="aiuto">Facoltativa: senza foto il viaggio ha un disegno.</p>{% endif %}
+    </div>
+    <div class="fine"><button class="btn">Salva</button></div>
+  </form>
+  {% if trip %}
+  <details class="elimina"><summary>Elimina viaggio</summary>
+    <form method="post" action="{% url 'trip_delete' trip.pk %}">{% csrf_token %}
+      <p>Si cancellano anche il programma e tutte le proposte. Non si può annullare.</p>
+      <button class="btn pericolo">Elimina definitivamente</button>
+    </form>
+  </details>
+  {% endif %}
+</main>
+{% endblock %}

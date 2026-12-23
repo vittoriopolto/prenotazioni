@@ -1,0 +1,12 @@
+[Unit]
+Description=Prenotazioni
+After=network.target
+
+[Service]
+User=@UTENTE@
+WorkingDirectory=@CARTELLA@
+ExecStart=@CARTELLA@/.venv/bin/gunicorn prenotazioni.wsgi --workers 1 --threads 8 --no-control-socket --bind 127.0.0.1:@PORTA@
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

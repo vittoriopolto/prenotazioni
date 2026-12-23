@@ -1,0 +1,78 @@
+{% extends "viaggi/base.html" %}{% load static viaggi %}
+{% block title %}{{ trip.destination }}{% endblock %}
+{% block body %}
+<main class="pagina">
+  <a class="indietro" href="{% url 'home' %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>Viaggi</a>
+  <img class="copertina{% if not trip.image %} disegno{% endif %}" src="{% if trip.image %}{% url 'photo' trip.image.name %}{% else %}{% static trip.scene %}{% endif %}" alt="">
+  <header class="intesta">
+    <div>
+      <h1>{{ trip.destination }}</h1>
+      <div class="dati">
+        <span><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>{{ trip.dates }}</span>
+        <span><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>{{ trip.nights }} nott{{ trip.nights|pluralize:"e,i" }}</span>
+        <span><svg class="ico" aria-hidden="true"><use href="#i-persone"/></svg>{{ trip.people }} person{{ trip.people|pluralize:"a,e" }}</span>
+      </div>
+    </div>
+    <a class="btn chiaro" href="{% url 'trip_edit' trip.pk %}">Modifica</a>
+  </header>
+
+  {% if plan.outside %}
+  <section class="fuori">
+    <h2>Alloggi fuori dalle date del viaggio</h2>
+    <ul>{% for stay in plan.outside %}<li><a href="{% url 'stay_edit' stay.pk %}">{{ stay.name }}</a>, {{ stay.dates }}{% if stay.booked %} (prenotato){% endif %}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <div class="colonne">
+    <aside class="memo" aria-labelledby="prenotati">
+      <h2 id="prenotati">Prenotati</h2>
+      <nav class="lune" aria-label="Notti">
+        {% for day in plan.days %}{% if day.is_night %}<a href="#g-{{ day.date|date:'Y-m-d' }}"{% if day.date not in plan.missing %} class="si"{% endif %}><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg><span class="sr">Notte del </span>{{ day.date|date:"j" }}<span class="sr">{% if day.date in plan.missing %} da prenotare{% else %} prenotata{% endif %}</span></a>{% endif %}{% endfor %}
+      </nav>
+      {% with n=plan.missing|length %}<p class="{% if n %}tenue{% endif %}">{% if n %}Manca{{ n|pluralize:",no" }} {{ n }} nott{{ n|pluralize:"e,i" }} da prenotare.{% else %}Tutte le notti sono prenotate, si parte!{% endif %}</p>{% endwith %}
+      {% if plan.booked %}
+      <ul class="fatti">{% for stay in plan.booked %}<li>
+        <div class="riga"><a href="#p-{{ stay.pk }}">{{ stay.name }}</a><span>{{ stay.price|euro }}</span></div>
+        <p class="tenue piccolo">{{ stay.dates }}</p>
+        {% include "viaggi/_sito.html" %}
+      </li>{% endfor %}</ul>
+      <p class="totale"><span>Totale</span><b>{{ plan.total|euro }}</b></p>
+      <p class="tenue">{% if trip.people > 1 %}{{ per_person|euro }} a persona{% endif %}{% if unpriced %}<br>Manca il prezzo di qualche alloggio.{% endif %}</p>
+      {% endif %}
+    </aside>
+
+    <ol class="giorni">
+      {% for day in plan.days %}
+      <li class="giorno" id="g-{{ day.date|date:'Y-m-d' }}">
+        <div class="data">{{ day.date|date:"D"|lower }}<b>{{ day.date|date:"j" }}</b>{{ day.date|date:"M"|lower }}</div>
+        <div>
+          <form class="appunti" method="post" action="{% url 'day_save' trip.pk day.date %}">{% csrf_token %}
+            <div class="sopra"><span>Giorno {{ day.number }}{% if not day.is_night %}, si torna{% endif %}</span><span class="salvato" role="status"></span></div>
+            <input name="city" value="{{ day.city }}" maxlength="80" list="citta" autocomplete="off" enterkeyhint="done" aria-label="Città" placeholder="{% if day.is_night %}In che città si dorme?{% else %}Dove sei?{% endif %}">
+            <textarea name="notes" rows="1" maxlength="5000" aria-label="Programma del giorno" placeholder="Cosa si fa oggi?">{{ day.notes }}</textarea>
+            <noscript><button class="testo">Salva</button></noscript>
+          </form>
+          {% if day.is_night %}
+          <section class="notte">
+            <header>
+              <svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>
+              <h3>Notte {{ day.date|date:"j" }}–{{ day.next|date:"j" }}</h3>
+              <a class="btn chiaro" href="{% url 'stay_new' trip.pk day.date %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Proposta</a>
+            </header>
+            {% for stay in day.continuing %}<p class="continua{% if stay.booked %} ok{% endif %}">{% if stay.booked %}Prenotato{% else %}Già proposto{% endif %}: <a href="#p-{{ stay.pk }}">{{ stay.name }}</a>, {{ stay.dates }}</p>{% endfor %}
+            {% for stay in day.booked %}{% include "viaggi/_proposta.html" %}{% endfor %}
+            {% if day.options and day.date not in plan.missing %}
+            <details class="altre"><summary>Altre proposte ({{ day.options|length }})</summary>
+              {% for stay in day.options %}{% include "viaggi/_proposta.html" %}{% endfor %}
+            </details>
+            {% else %}{% for stay in day.options %}{% include "viaggi/_proposta.html" %}{% endfor %}{% endif %}
+          </section>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  <datalist id="citta">{% for city in plan.cities %}<option value="{{ city }}"></option>{% endfor %}</datalist>
+</main>
+{% endblock %}

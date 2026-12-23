@@ -1,0 +1,151 @@
+import io
+import re
+import uuid
+from decimal import Decimal, InvalidOperation
+
+from django import forms
+from django.core.files.base import ContentFile
+from django.utils.formats import date_format
+from PIL import Image, ImageOps
+
+from .models import MAX_NIGHTS, Day, Stay, Trip
+
+IMAGE_SIZE = (1600, 1600)
+MAX_UPLOAD = 15 * 1024 * 1024
+
+
+def clean_jpeg(upload):
+    """Raddrizza, rimpicciolisce e ricodifica: via anche i metadati (GPS)."""
+    upload.seek(0)
+    with Image.open(upload, formats=["JPEG", "PNG", "WEBP"]) as img:
+        img = ImageOps.exif_transpose(img).convert("RGB")
+        img.thumbnail(IMAGE_SIZE, Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=84)
+    return ContentFile(out.getvalue(), name=f"{uuid.uuid4().hex}.jpg")
+
+
+def parse_price(text):
+    """Capisce 350, 1.234,50, 12.50 e 1,234.50, con o senza il simbolo dell'euro."""
+    text = re.sub(r"[\s€]|eur(o)?", "", text, flags=re.IGNORECASE)
+    if "," in text and "." in text:
+        thousands = "." if text.rfind(",") > text.rfind(".") else ","
+        text = text.replace(thousands, "")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", text):
+        text = text.replace(".", "")
+    text = text.replace(",", ".")
+    if not re.fullmatch(r"\d+(\.\d+)?", text):
+        raise InvalidOperation
+    return Decimal(text).quantize(Decimal("0.01"))
+
+
+class TripForm(forms.ModelForm):
+    image = forms.FileField(label="Immagine", required=False)
+
+    class Meta:
+        model = Trip
+        fields = ["destination", "start", "end", "people"]
+        widgets = {
+            "destination": forms.TextInput(attrs={"placeholder": "Scozia", "autocomplete": "off"}),
+            "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "people": forms.NumberInput(attrs={"inputmode": "numeric"}),
+        }
+
+    def clean_image(self):
+        upload = self.cleaned_data["image"]
+        if not upload:
+            return None
+        if upload.size > MAX_UPLOAD:
+            raise forms.ValidationError("La foto è troppo pesante (massimo 15 MB).")
+        try:
+            return clean_jpeg(upload)
+        except Exception:  # Pillow solleva eccezioni diverse a seconda del file
+            raise forms.ValidationError("Questa foto non si riesce a leggere: prova con un JPG o un PNG.")
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("start"), data.get("end")
+        if start and end:
+            if end <= start:
+                self.add_error("end", "Il ritorno deve essere dopo la partenza.")
+            elif (end - start).days > MAX_NIGHTS:
+                self.add_error("end", f"Un viaggio può durare al massimo {MAX_NIGHTS} notti.")
+        return data
+
+    def save(self, commit=True):
+        old = self.instance.image.name if self.instance.image else None
+        new = self.cleaned_data["image"]
+        if new:
+            self.instance.image = new
+        trip = super().save(commit)
+        if new and old:
+            trip.image.storage.delete(old)
+        return trip
+
+
+class DayForm(forms.ModelForm):
+    class Meta:
+        model = Day
+        fields = ["city", "notes"]
+
+
+class StayForm(forms.ModelForm):
+    check_in = forms.TypedChoiceField(label="Dalla notte del")
+    link = forms.CharField(label="Link", required=False, widget=forms.TextInput(
+        attrs={"inputmode": "url", "placeholder": "Incolla il link di Booking, Airbnb…", "autocomplete": "off"},
+    ))
+    price = forms.CharField(label="Prezzo totale", required=False, widget=forms.TextInput(
+        attrs={"inputmode": "decimal", "placeholder": "350", "autocomplete": "off"},
+    ))
+
+    class Meta:
+        model = Stay
+        fields = ["name", "kind", "kitchen", "check_in", "nights", "link", "price"]
+        widgets = {
+            "kind": forms.RadioSelect,
+            "name": forms.TextInput(attrs={"autocomplete": "off"}),
+            "nights": forms.NumberInput(attrs={"inputmode": "numeric"}),
+        }
+
+    def __init__(self, *args, trip, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.trip = trip
+        self.fields["kind"].choices = Stay.Kind.choices
+        self.fields["check_in"].choices = [
+            (d.isoformat(), date_format(d, "l j F").lower()) for d in trip.night_dates
+        ]
+        self.fields["check_in"].coerce = forms.DateField().to_python
+        self.fields["nights"].widget.attrs["max"] = trip.nights
+        if self.instance.pk and self.instance.price is not None:
+            self.initial["price"] = f"{self.instance.price:.2f}".replace(".", ",").removesuffix(",00")
+
+    def clean_link(self):
+        # Le app condividono spesso una frase intera con il link in mezzo.
+        text = self.cleaned_data["link"].strip()
+        found = re.search(r"https?://\S+", text, flags=re.IGNORECASE)
+        try:
+            return forms.URLField(required=False, max_length=2000, assume_scheme="https").clean(
+                found.group() if found else text
+            )
+        except forms.ValidationError:
+            raise forms.ValidationError("Questo link non sembra valido: copialo di nuovo dal sito.")
+
+    def clean_price(self):
+        text = self.cleaned_data["price"].strip()
+        if not text:
+            return None
+        try:
+            return parse_price(text)
+        except InvalidOperation:
+            raise forms.ValidationError("Scrivi solo la cifra, per esempio 350 oppure 349,90.")
+
+    def clean(self):
+        data = super().clean()
+        check_in, nights = data.get("check_in"), data.get("nights")
+        if check_in and nights:
+            left = (self.trip.end - check_in).days
+            if nights > left:
+                self.add_error("nights", "Da quella notte al ritorno ne resta una sola."
+                               if left == 1 else f"Da quella notte al ritorno ne restano {left}.")
+        return data

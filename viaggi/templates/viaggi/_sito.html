@@ -1,0 +1,1 @@
+{% if stay.link %}<a class="sito {{ stay.site }}" href="{{ stay.link }}" target="_blank" rel="noopener noreferrer"><svg class="{% if stay.site == 'altro' %}ico{% endif %}" aria-hidden="true"><use href="#i-{% if stay.site == 'altro' %}link{% else %}{{ stay.site }}{% endif %}"/></svg><span>{{ stay.site_name }}</span></a>{% endif %}

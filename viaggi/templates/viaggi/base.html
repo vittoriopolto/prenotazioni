@@ -1,0 +1,21 @@
+{% load static %}<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Prenotazioni{% endblock %}</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prenotazioni">
+<link rel="manifest" href="{% url 'manifest' %}">
+<link rel="icon" href="{% static 'viaggi/icona.svg' %}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{% static 'viaggi/icon-192.png' %}">
+<link rel="stylesheet" href="{% static 'viaggi/app.css' %}">
+<script src="{% static 'viaggi/app.js' %}" defer></script>
+</head>
+<body>
+{% include "viaggi/_icone.html" %}
+{% block body %}{% endblock %}
+</body>
+</html>

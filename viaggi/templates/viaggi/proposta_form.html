@@ -1,0 +1,32 @@
+{% extends "viaggi/base.html" %}
+{% block title %}{% if stay.pk %}Modifica proposta{% else %}Nuova proposta{% endif %} · {{ trip.destination }}{% endblock %}
+{% block body %}
+<main class="pagina modulo">
+  <a class="indietro" href="{% url 'trip' trip.pk %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>{{ trip.destination }}</a>
+  <h1>{% if stay.pk %}Modifica proposta{% else %}Dove dormire{% endif %}</h1>
+  <form method="post">{% csrf_token %}
+    {% include "viaggi/_campo.html" with field=form.name %}
+    <fieldset class="campo"><legend>Tipologia</legend>
+      <div class="scelta">
+        {% for option in form.kind %}<label>{{ option.tag }}<svg class="ico" aria-hidden="true"><use href="#i-{{ option.data.value }}"/></svg>{{ option.choice_label }}</label>{% endfor %}
+        <label>{{ form.kitchen }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>Cucina</label>
+      </div>{{ form.kind.errors }}
+    </fieldset>
+    <div class="due">
+      {% include "viaggi/_campo.html" with field=form.check_in %}
+      {% include "viaggi/_campo.html" with field=form.nights %}
+    </div>
+    {% include "viaggi/_campo.html" with field=form.link %}
+    {% include "viaggi/_campo.html" with field=form.price help="In euro, per tutte le persone e tutte le notti." %}
+    <div class="fine"><button class="btn">Salva</button></div>
+  </form>
+  {% if stay.pk %}
+  <details class="elimina"><summary>Elimina proposta</summary>
+    <form method="post" action="{% url 'stay_delete' stay.pk %}">{% csrf_token %}
+      <p>Non si può annullare.</p>
+      <button class="btn pericolo">Elimina definitivamente</button>
+    </form>
+  </details>
+  {% endif %}
+</main>
+{% endblock %}

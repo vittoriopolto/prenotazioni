@@ -1,0 +1,14 @@
+{% load static %}<li><a class="viaggio" href="{% url 'trip' trip.pk %}">
+  <img src="{% if trip.image %}{% url 'photo' trip.image.name %}{% else %}{% static trip.scene %}{% endif %}" alt="">
+  <div>
+    <h2>{{ trip.destination }}</h2>
+    <div class="dati">
+      <span><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>{{ trip.dates }}</span>
+      <span><svg class="ico" aria-hidden="true"><use href="#i-persone"/></svg>{{ trip.people }} person{{ trip.people|pluralize:"a,e" }}</span>
+    </div>
+    {% with booked=trip.booked_nights %}<p class="stato{% if booked == trip.nights %} ok{% endif %}">
+      {% if booked == trip.nights %}Tutte le notti prenotate{% else %}{{ booked }} nott{{ booked|pluralize:"e,i" }} su {{ trip.nights }} prenotat{{ booked|pluralize:"a,e" }}{% endif %}
+    </p>{% endwith %}
+  </div>
+  <svg class="ico freccia" aria-hidden="true"><use href="#i-avanti"/></svg>
+</a></li>
