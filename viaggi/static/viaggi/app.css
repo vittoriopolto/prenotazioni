@@ -130,6 +130,10 @@ button { cursor: pointer; touch-action: manipulation; }
 .proposta .prezzo b { font: 600 20px/1.25 var(--titoli); }
 .proposta .prezzo small { display: block; font-size: 14px; color: var(--tenue); }
 .proposta .dati { margin-top: 4px; font-size: 15px; }
+.indirizzo { margin-top: 8px; font-size: 15px; overflow-wrap: anywhere; }
+.indirizzo span { display: block; }
+.indirizzo a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--notte); font-weight: 500; }
+.indirizzo .ico { width: 18px; height: 18px; }
 .azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; }
 .sito { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-weight: 600; text-decoration: none; min-width: 0; }
 .sito:hover span { text-decoration: underline; }

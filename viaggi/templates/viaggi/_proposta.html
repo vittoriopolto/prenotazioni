@@ -10,6 +10,7 @@
     </div>
     {% if stay.price is not None %}<p class="prezzo"><b>{{ stay.price|euro }}</b>{% if stay.trip.people > 1 %}<small>{{ stay.price_per_person|euro }} a persona</small>{% endif %}</p>{% endif %}
   </div>
+  {% include "viaggi/_indirizzo.html" %}
   <div class="azioni">
     {% include "viaggi/_sito.html" %}
     <a class="testo" href="{% url 'stay_edit' stay.pk %}">Modifica<span class="sr"> {{ stay.name }}</span></a>

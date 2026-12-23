@@ -1,0 +1,44 @@
+name: Test e deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test --parallel
+
+  deploy:
+    needs: test
+    # Mai dalle pull request: solo da main (push o avvio a mano)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aggiorna il sito sul VPS
+        env:
+          CHIAVE: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$CHIAVE" ]; then
+            echo "::notice::Deploy saltato: manca il secret DEPLOY_SSH_KEY (vedi README.md)."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          (umask 077; printf '%s\n' "$CHIAVE" > ~/.ssh/deploy)
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new phvitto@185.33.146.112 prenotazioni

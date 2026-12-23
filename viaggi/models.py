@@ -2,7 +2,7 @@ import re
 from collections import namedtuple
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -94,6 +94,7 @@ class Stay(models.Model):
     name = models.CharField("Nome", max_length=120)
     kind = models.CharField("Tipologia", max_length=8, choices=Kind.choices, default=Kind.HOTEL)
     kitchen = models.BooleanField("Ha la cucina", default=False)
+    address = models.CharField("Indirizzo", max_length=250, blank=True)
     link = models.URLField("Link", max_length=2000, blank=True)
     price = models.DecimalField(
         "Prezzo totale", max_digits=9, decimal_places=2, null=True, blank=True,
@@ -143,6 +144,24 @@ class Stay(models.Model):
     def site_name(self):
         return {"booking": "Booking.com", "airbnb": "Airbnb"}.get(self.site, self.host)
 
+    # Città della prima notte: la mette build_plan, serve solo a cercare sulla mappa.
+    city = ""
+
+    @property
+    def maps_url(self):
+        """Google Maps sull'indirizzo o, se manca, una ricerca per nome e città.
+
+        Gli annunci Airbnb non stanno sulla mappa con il loro nome: senza
+        indirizzo la ricerca porterebbe in un posto sbagliato.
+        """
+        if self.address:
+            query = self.address
+        elif self.site == "airbnb":
+            return ""
+        else:
+            query = ", ".join(filter(None, [self.name, self.city, self.trip.destination]))
+        return "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": query})
+
     def covers(self, date):
         return self.check_in <= date < self.check_out
 
@@ -157,6 +176,8 @@ def build_plan(trip):
     stays = list(trip.stays.all())
     for stay in stays:
         stay.trip = trip
+        if stay.check_in in written:
+            stay.city = written[stay.check_in].city
     days = []
     for n in range(trip.nights + 1):
         date = trip.start + timedelta(days=n)
