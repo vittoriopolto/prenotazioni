@@ -24,7 +24,24 @@ Lo script avvia l'app con il tuo utente, sulla prima porta libera a partire dall
 
 Dominio e password sono in `.env`. Ogni dispositivo chiede la password una volta e la ricorda per 60 giorni. Per cambiarla modifica `.env` e lancia `sudo systemctl restart prenotazioni`: tutti dovranno inserire quella nuova.
 
-Per aggiornare: `cd ~/apps/prenotazioni && git pull && sudo ./deploy/aggiorna.sh`. Database, foto e chiave segreta stanno tutti in `data/`.
+Per aggiornare a mano: `cd ~/apps/prenotazioni && git pull && sudo ./deploy/aggiorna.sh`. Database, foto e chiave segreta stanno tutti in `data/`.
+
+## Deploy automatico
+
+A ogni push su `main` GitHub lancia i test e poi aggiorna il VPS, come per gli altri progetti. Si prepara una volta sola:
+
+1. In `~/apps/deploy.sh` aggiungi `|prenotazioni` ai nomi nella riga del `case`.
+2. Crea la chiave e autorizzala solo per il deploy:
+
+   ```sh
+   ssh-keygen -t ed25519 -N "" -C "github-prenotazioni" -f ~/.ssh/github_deploy_prenotazioni
+   echo "command=\"/home/phvitto/apps/deploy.sh\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $(cat ~/.ssh/github_deploy_prenotazioni.pub)" >> ~/.ssh/authorized_keys
+   cat ~/.ssh/github_deploy_prenotazioni
+   ```
+
+3. Copia la chiave privata stampata in un nuovo [secret](https://github.com/vittoriopolto/prenotazioni/settings/secrets/actions/new) chiamato `DEPLOY_SSH_KEY`, poi cancellala dal server con `rm ~/.ssh/github_deploy_prenotazioni`.
+
+Finché il secret non c'è, a ogni push partono solo i test.
 
 ## Sul proprio computer
 
