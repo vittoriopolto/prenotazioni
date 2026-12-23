@@ -34,6 +34,7 @@
       <ul class="fatti">{% for stay in plan.booked %}<li>
         <div class="riga"><a href="#p-{{ stay.pk }}">{{ stay.name }}</a><span>{{ stay.price|euro }}</span></div>
         <p class="tenue piccolo">{{ stay.dates }}</p>
+        {% include "viaggi/_indirizzo.html" %}
         {% include "viaggi/_sito.html" %}
       </li>{% endfor %}</ul>
       <p class="totale"><span>Totale</span><b>{{ plan.total|euro }}</b></p>

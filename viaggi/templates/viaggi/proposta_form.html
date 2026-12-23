@@ -17,6 +17,7 @@
       {% include "viaggi/_campo.html" with field=form.nights %}
     </div>
     {% include "viaggi/_campo.html" with field=form.link %}
+    {% include "viaggi/_campo.html" with field=form.address help="Copialo dalla pagina di Booking. Airbnb lo dà solo dopo la prenotazione." %}
     {% include "viaggi/_campo.html" with field=form.price help="In euro, per tutte le persone e tutte le notti." %}
     <div class="fine"><button class="btn">Salva</button></div>
   </form>

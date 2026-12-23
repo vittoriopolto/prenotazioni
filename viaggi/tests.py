@@ -139,6 +139,27 @@ class ViewTests(TestCase):
         self.client.post(reverse("stay_delete", args=[stay.pk]))
         self.assertFalse(Stay.objects.exists())
 
+    def test_address_and_maps(self):
+        trip = make_trip()
+        Day.objects.create(trip=trip, date=date(2027, 5, 12), city="Edimburgo")
+        hotel = make_stay(trip, name="Bed & Co", link="https://www.booking.com/hotel/gb/x.html", booked=True)
+        page = reverse("trip", args=[trip.pk])
+        response = self.client.get(page)
+        self.assertContains(response, "query=Bed+%26+Co%2C+Edimburgo%2C+Scozia")
+        self.assertContains(response, "Cerca in Google Maps", count=2)
+
+        hotel.link = "https://www.airbnb.it/rooms/42"
+        hotel.save()
+        self.assertNotContains(self.client.get(page), "google.com/maps")
+
+        self.client.post(reverse("stay_edit", args=[hotel.pk]), {
+            "name": "Loft", "kind": "apt", "check_in": "2027-05-12", "nights": 1,
+            "link": hotel.link, "address": "1 Royal Mile, Edinburgh",
+        })
+        response = self.client.get(page)
+        self.assertContains(response, "query=1+Royal+Mile%2C+Edinburgh")
+        self.assertContains(response, "Apri in Google Maps", count=2)
+
     def test_image(self):
         with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=Path(folder)):
             raw = io.BytesIO()
