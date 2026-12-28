@@ -1,8 +1,8 @@
 {% extends "viaggi/base.html" %}
-{% block title %}{% if stay.pk %}Modifica proposta{% else %}Nuova proposta{% endif %} · {{ trip.destination }}{% endblock %}
+{% block title %}{% if stay.pk %}Modifica proposta{% else %}Nuova proposta{% endif %} · {{ trip.title }}{% endblock %}
 {% block body %}
 <main class="pagina modulo">
-  <a class="indietro" href="{% url 'trip' trip.pk %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>{{ trip.destination }}</a>
+  <a class="indietro" href="{% url 'trip' trip.pk %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>{{ trip.title }}</a>
   <h1>{% if stay.pk %}Modifica proposta{% else %}Dove dormire{% endif %}</h1>
   <form method="post">{% csrf_token %}
     {% include "viaggi/_campo.html" with field=form.name %}

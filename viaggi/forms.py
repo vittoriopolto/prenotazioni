@@ -44,10 +44,10 @@ class TripForm(forms.ModelForm):
 
     class Meta:
         model = Trip
-        fields = ["destination", "place", "start", "end", "people"]
+        fields = ["name", "destination", "start", "end", "people"]
         widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Vacanze di maggio", "autocomplete": "off"}),
             "destination": forms.TextInput(attrs={"placeholder": "Scozia", "autocomplete": "off"}),
-            "place": forms.TextInput(attrs={"placeholder": "Edimburgo e Highlands", "autocomplete": "off"}),
             "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "people": forms.NumberInput(attrs={"inputmode": "numeric"}),

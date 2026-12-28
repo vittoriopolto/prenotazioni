@@ -5,8 +5,8 @@
   <a class="indietro" href="{% if trip %}{% url 'trip' trip.pk %}{% else %}{% url 'home' %}{% endif %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>{% if trip %}{{ name }}{% else %}Viaggi{% endif %}</a>
   <h1>{% if trip %}Modifica viaggio{% else %}Nuovo viaggio{% endif %}</h1>
   <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    {% include "viaggi/_campo.html" with field=form.name %}
     {% include "viaggi/_campo.html" with field=form.destination %}
-    {% include "viaggi/_campo.html" with field=form.place help="Facoltativo. Si vede nel calendario, sotto la destinazione." %}
     <div class="due">
       {% include "viaggi/_campo.html" with field=form.start %}
       {% include "viaggi/_campo.html" with field=form.end %}

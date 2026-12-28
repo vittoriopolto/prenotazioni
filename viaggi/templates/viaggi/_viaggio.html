@@ -1,7 +1,7 @@
 {% load static %}<li><a class="viaggio" href="{% url 'trip' trip.pk %}">
   <img src="{% if trip.image %}{% url 'photo' trip.image.name %}{% else %}{% static trip.scene %}{% endif %}" alt="">
   <div>
-    <h2>{{ trip.destination }}</h2>
+    <h2>{{ trip.title }}</h2>
     <div class="dati">
       {% if trip.place %}<span><svg class="ico" aria-hidden="true"><use href="#i-mappa"/></svg>{{ trip.place }}</span>{% endif %}
       <span><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>{{ trip.dates }}</span>

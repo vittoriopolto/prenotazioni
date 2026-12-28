@@ -28,7 +28,7 @@ def _index(day):
 def build_items(trips, events):
     """Viaggi e impegni in ordine di data, ognuno con un colore diverso dai vicini."""
     # Il colore parte dal numero di riga: aggiungere un impegno non ricolora tutti gli altri.
-    found = [(t.start, t.end, t.destination, t.place, reverse("trip", args=[t.pk]), t.pk * 3 - 1) for t in trips]
+    found = [(t.start, t.end, t.title, t.place, reverse("trip", args=[t.pk]), t.pk * 3 - 1) for t in trips]
     found += [(e.start, e.end, e.name, e.place, reverse("event_edit", args=[e.pk]), e.pk - 1) for e in events]
     items = []
     for start, end, name, place, url, preferred in sorted(found):
