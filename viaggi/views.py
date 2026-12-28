@@ -140,12 +140,12 @@ def stay_delete(request, pk):
 
 @require_GET
 def calendar(request):
-    people = list(Person.objects.all())
+    people = list(Person.objects.filter(has_filter=True))
     # Senza filtro sono tutti spuntati; "filtro" distingue il caso in cui non lo è nessuno.
     chosen = {p.pk for p in people if "filtro" not in request.GET or str(p.pk) in request.GET.getlist("chi")}
     with_past = "tutti" in request.GET
     items = [i for i in build_items(Trip.objects.prefetch_related("participants"))
-             if all(p.pk in chosen for p in i.people)]
+             if all(p.pk in chosen for p in i.people if p.has_filter)]
     months, hidden_past = build_calendar(items, timezone.localdate(), with_past=with_past)
     query = request.GET.copy()
     query["tutti"] = "1"

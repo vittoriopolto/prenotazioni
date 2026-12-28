@@ -15,8 +15,10 @@
       <div class="scelta">
         {% for option in form.participants %}<label>{{ option.tag }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{{ option.choice_label }}</label>{% endfor %}
       </div>{{ form.participants.errors }}
-      <p class="aiuto">Manca qualcuno? <a href="{% url 'admin:viaggi_person_changelist' %}">Aggiungi una persona</a></p>
     </fieldset>
+    <div class="campo"><label for="id_guests">Ospiti nuovi</label>{{ form.guests }}{{ form.guests.errors }}
+      <p class="aiuto">Separa i nomi con una virgola. Contano nel prezzo a persona e la prossima volta li trovi tra le spunte. Nomi e colori si cambiano in <a href="{% url 'admin:viaggi_person_changelist' %}">gestione</a>.</p>
+    </div>
     <div class="campo">
       <label for="id_image">Immagine</label>
       <img class="anteprima" alt="" {% if trip.image %}src="{% url 'photo' trip.image.name %}"{% else %}hidden{% endif %}>
