@@ -53,15 +53,17 @@ if (!CSS.supports("field-sizing", "content")) {
   });
 }
 
-// Modulo del viaggio: il ritorno segue la partenza, e la foto scelta si vede subito.
+// Moduli con due date: la seconda segue la prima. La foto scelta si vede subito.
 const start = document.getElementById("id_start"), end = document.getElementById("id_end");
 if (start && end) {
   const align = () => {
     if (!start.value) return;
     const next = new Date(`${start.value}T00:00:00Z`);
     if (Number.isNaN(next.getTime())) return;
-    next.setUTCDate(next.getUTCDate() + 1);
+    const sameDay = "stessoGiorno" in end.dataset;
+    if (!sameDay) next.setUTCDate(next.getUTCDate() + 1);
     end.min = next.toISOString().slice(0, 10);
+    if (sameDay && end.value < end.min) end.value = end.min;
   };
   start.addEventListener("change", align);
   align();
@@ -73,4 +75,22 @@ if (image && preview) {
     preview.src = URL.createObjectURL(image.files[0]);
     preview.hidden = false;
   });
+}
+
+// Calendario: ogni box sta all'altezza della sua settimana; se due si toccano, il secondo scende.
+const months = document.querySelectorAll(".corpo");
+if (months.length) {
+  const stack = () => months.forEach((month) => {
+    let free = 0;
+    month.querySelectorAll(".box").forEach((box) => {
+      box.style.top = "";
+      const top = Math.max(box.offsetTop, free);
+      box.style.top = `${top}px`;
+      free = top + box.offsetHeight + 5;
+    });
+    month.style.minHeight = `${free}px`;
+  });
+  stack();
+  document.fonts.ready.then(stack);
+  addEventListener("resize", stack);
 }

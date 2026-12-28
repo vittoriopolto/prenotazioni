@@ -1,0 +1,27 @@
+{% extends "viaggi/base.html" %}
+{% block title %}Calendario{% endblock %}
+{% block body %}
+<main class="pagina cal">
+  <header class="testata">
+    <nav class="schede"><a href="{% url 'home' %}">Viaggi</a><h1>Calendario</h1></nav>
+    <a class="btn piu" href="{% url 'event_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg><span>Nuovo impegno</span></a>
+  </header>
+  {% for message in messages %}<p class="avviso" role="status">{{ message }}</p>{% endfor %}
+  {% if hidden_past %}<a class="testo" href="?tutti=1">Mostra i mesi passati</a>{% endif %}
+  {% for month in months %}
+  <section class="mese" id="m-{{ month.first|date:'Y-m' }}">
+    <header>
+      <h2>{{ month.first|date:"F" }} <small>{{ month.first|date:"Y" }}</small></h2>
+      <div class="sette nomi" aria-hidden="true"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+    </header>
+    <div class="corpo">
+      <div class="sette">{% for cell in month.cells %}
+        <a class="{{ cell.classes }}" href="{{ cell.url }}" tabindex="-1" aria-label="{{ cell.label }}" style="{% if forloop.first %}grid-column-start:{{ cell.column }};{% endif %}{{ cell.style }}"><span>{{ cell.date.day }}</span></a>{% endfor %}
+      </div>
+      {% for box in month.boxes %}<a class="box" href="{{ box.item.url }}" style="--n:{{ box.row }};--c:{{ box.item.background }};--t:{{ box.item.text }}"><b>{{ box.item.name }}</b>{% if box.item.place %}<span>{{ box.item.place }}</span>{% endif %}</a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

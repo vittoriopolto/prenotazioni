@@ -2,8 +2,8 @@
 {% block body %}
 <main class="pagina stretta">
   <header class="testata">
-    <h1>Viaggi</h1>
-    {% if upcoming or past %}<a class="btn" href="{% url 'trip_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg>Nuovo viaggio</a>{% endif %}
+    <nav class="schede"><h1>Viaggi</h1><a href="{% url 'calendar' %}">Calendario</a></nav>
+    {% if upcoming or past %}<a class="btn piu" href="{% url 'trip_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg><span>Nuovo viaggio</span></a>{% endif %}
   </header>
   {% for message in messages %}<p class="avviso" role="status">{{ message }}</p>{% endfor %}
   {% if upcoming %}
