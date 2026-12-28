@@ -86,11 +86,12 @@ class PlanTests(TestCase):
 
 class ViewTests(TestCase):
     def test_create_trip(self):
-        data = {"destination": "Scozia", "start": "2027-05-12", "end": "2027-05-18", "people": 4}
+        data = {"destination": "Scozia", "place": "Edimburgo", "start": "2027-05-12", "end": "2027-05-18", "people": 4}
         response = self.client.post(reverse("trip_new"), data)
         trip = Trip.objects.get()
         self.assertRedirects(response, reverse("trip", args=[trip.pk]))
         self.assertContains(self.client.get("/"), "12 – 18 maggio 2027")
+        self.assertContains(self.client.get("/"), "Edimburgo")
         response = self.client.post(reverse("trip_new"), {**data, "end": "2027-05-12"})
         self.assertContains(response, "Il ritorno deve essere dopo la partenza.")
         self.assertContains(self.client.get(reverse("trip_edit", args=[trip.pk])), 'value="2027-05-12"')
@@ -193,13 +194,13 @@ class CalendarTests(TestCase):
         return build_calendar(items, self.today, **kwargs)
 
     def test_trips_and_events_together(self):
-        make_trip()
+        make_trip(place="Edimburgo")
         Event.objects.create(name="Fiera", place="Milano", start=date(2027, 5, 18), end=date(2027, 5, 19))
         months, hidden_past = self.months()
         self.assertEqual((len(months), hidden_past), (13, False))
         may = months[5]
         self.assertEqual([(b.item.name, b.item.place, b.row) for b in may.boxes],
-                         [("Scozia", "Viaggio", 2), ("Fiera", "Milano", 3)])
+                         [("Scozia", "Edimburgo", 2), ("Fiera", "Milano", 3)])
         self.assertNotEqual(may.boxes[0].item.background, may.boxes[1].item.background)
         busy = [c.date.day for c in may.cells if "pieno" in c.classes]
         self.assertEqual(busy, list(range(12, 20)))

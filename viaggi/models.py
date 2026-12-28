@@ -25,6 +25,7 @@ def date_range(start, end):
 
 class Trip(models.Model):
     destination = models.CharField("Destinazione", max_length=80)
+    place = models.CharField("Luogo", max_length=80, blank=True)
     image = models.ImageField("Immagine", blank=True)
     start = models.DateField("Partenza")
     end = models.DateField("Ritorno")
@@ -159,7 +160,7 @@ class Stay(models.Model):
         elif self.site == "airbnb":
             return ""
         else:
-            query = ", ".join(filter(None, [self.name, self.city, self.trip.destination]))
+            query = ", ".join(filter(None, [self.name, self.city, self.trip.place or self.trip.destination]))
         return "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": query})
 
     def covers(self, date):
