@@ -53,7 +53,7 @@ def trip_edit(request, pk=None):
     if request.method == "POST" and form.is_valid():
         return redirect("trip", pk=form.save().pk)
     # Con un errore l'istanza ha già i valori sbagliati del modulo: il titolo usa quelli veri.
-    name = Trip.objects.values_list("destination", flat=True).get(pk=pk) if pk else ""
+    name = Trip.objects.get(pk=pk).title if pk else ""
     return render(request, "viaggi/viaggio_form.html", {"form": form, "trip": trip, "name": name})
 
 
@@ -63,7 +63,7 @@ def trip_delete(request, pk):
     if trip.image:
         trip.image.delete(save=False)
     trip.delete()
-    messages.success(request, f"{trip.destination}: viaggio eliminato.")
+    messages.success(request, f"{trip.title}: viaggio eliminato.")
     return redirect("home")
 
 

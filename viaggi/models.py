@@ -24,8 +24,9 @@ def date_range(start, end):
 
 
 class Trip(models.Model):
+    # Vuoto solo nei viaggi creati prima che esistesse: lì si vede la destinazione.
+    name = models.CharField("Nome", max_length=80)
     destination = models.CharField("Destinazione", max_length=80)
-    place = models.CharField("Luogo", max_length=80, blank=True)
     image = models.ImageField("Immagine", blank=True)
     start = models.DateField("Partenza")
     end = models.DateField("Ritorno")
@@ -38,7 +39,16 @@ class Trip(models.Model):
         ordering = ["start", "pk"]
 
     def __str__(self):
-        return self.destination
+        return self.title
+
+    @property
+    def title(self):
+        return self.name or self.destination
+
+    @property
+    def place(self):
+        """La destinazione, se non fa già da titolo."""
+        return self.destination if self.name else ""
 
     @property
     def nights(self):
@@ -160,7 +170,7 @@ class Stay(models.Model):
         elif self.site == "airbnb":
             return ""
         else:
-            query = ", ".join(filter(None, [self.name, self.city, self.trip.place or self.trip.destination]))
+            query = ", ".join(filter(None, [self.name, self.city, self.trip.destination]))
         return "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": query})
 
     def covers(self, date):

@@ -1,12 +1,12 @@
 {% extends "viaggi/base.html" %}{% load static viaggi %}
-{% block title %}{{ trip.destination }}{% endblock %}
+{% block title %}{{ trip.title }}{% endblock %}
 {% block body %}
 <main class="pagina">
   <a class="indietro" href="{% url 'home' %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>Viaggi</a>
   <img class="copertina{% if not trip.image %} disegno{% endif %}" src="{% if trip.image %}{% url 'photo' trip.image.name %}{% else %}{% static trip.scene %}{% endif %}" alt="">
   <header class="intesta">
     <div>
-      <h1>{{ trip.destination }}</h1>
+      <h1>{{ trip.title }}</h1>
       <div class="dati">
         {% if trip.place %}<span><svg class="ico" aria-hidden="true"><use href="#i-mappa"/></svg>{{ trip.place }}</span>{% endif %}
         <span><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>{{ trip.dates }}</span>
