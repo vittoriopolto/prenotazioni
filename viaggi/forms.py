@@ -48,7 +48,7 @@ class TripForm(forms.ModelForm):
 
     class Meta:
         model = Trip
-        fields = ["name", "destination", "start", "end", "participants"]
+        fields = ["name", "destination", "start", "end", "is_leisure", "is_work", "participants"]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "Vacanze di maggio", "autocomplete": "off"}),
             "destination": forms.TextInput(attrs={"placeholder": "Scozia", "autocomplete": "off"}),
@@ -93,6 +93,8 @@ class TripForm(forms.ModelForm):
         data = super().clean()
         if not data.get("participants") and not data.get("guests") and "guests" not in self.errors:
             self.add_error("participants", "Scegli almeno una persona.")
+        if not data.get("is_leisure") and not data.get("is_work"):
+            self.add_error("is_leisure", "Scegli viaggio, lavoro o entrambi.")
         start, end = data.get("start"), data.get("end")
         if start and end:
             if end < start:

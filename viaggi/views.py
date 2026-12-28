@@ -11,12 +11,13 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .accesso import is_open, try_password
 from .calendario import build_calendar, build_items
 from .forms import DayForm, StayForm, TripForm
-from .models import Day, Person, Stay, Trip, build_plan
+from .models import KINDS, Day, Person, Stay, Trip, build_plan
 
 
 def _to_night(trip, date):
@@ -25,13 +26,39 @@ def _to_night(trip, date):
     return redirect(f"{reverse('trip', args=[trip.pk])}#g-{date.isoformat()}")
 
 
+KINDS_COOKIE = "tipi_nascosti"
+
+
+def _hidden_kinds(request):
+    """I tipi di viaggio a cui questo browser ha tolto la spunta."""
+    saved = request.COOKIES.get(KINDS_COOKIE, "").split(".")
+    return {k.key for k in KINDS if k.key in saved}
+
+
+@require_POST
+def kinds_save(request):
+    target = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(target, allowed_hosts=None):
+        target = "/"
+    response = redirect(target)
+    hidden = [k.key for k in KINDS if k.key not in request.POST.getlist("tipo")]
+    # Lo scrive il server: Safari cancella dopo pochi giorni quelli scritti da JavaScript.
+    response.set_cookie(KINDS_COOKIE, ".".join(hidden), max_age=60 * 60 * 24 * 400,
+                        secure=settings.SESSION_COOKIE_SECURE, httponly=True, samesite="Lax")
+    return response
+
+
+# never_cache: tornando indietro la pagina deve rispettare le spunte appena cambiate.
+@never_cache
 @require_GET
 def home(request):
+    hidden_kinds = _hidden_kinds(request)
     today = timezone.localdate()
-    trips = list(Trip.objects.prefetch_related("stays", "participants"))
+    trips = [t for t in Trip.objects.prefetch_related("stays", "participants") if t.is_visible(hidden_kinds)]
     return render(request, "viaggi/home.html", {
         "upcoming": [t for t in trips if t.end >= today],
         "past": [t for t in reversed(trips) if t.end < today],
+        "kinds": KINDS, "hidden_kinds": hidden_kinds,
     })
 
 
@@ -53,7 +80,10 @@ def trip_edit(request, pk=None):
         day = parse_date(request.GET.get("dal", ""))
     except ValueError:  # formato giusto ma giorno inesistente
         day = None
-    initial = {"start": day, "end": day} if day and not trip else None
+    initial = {"start": day, "end": day} if day and not trip else {}
+    if not trip and _hidden_kinds(request) == {"viaggio"}:
+        # Chi guarda solo il lavoro non deve veder sparire quello che ha appena creato.
+        initial.update(is_leisure=False, is_work=True)
     form = TripForm(request.POST or None, request.FILES or None, instance=trip, initial=initial)
     if request.method == "POST" and form.is_valid():
         return redirect("trip", pk=form.save().pk)
@@ -138,20 +168,23 @@ def stay_delete(request, pk):
     return _to_night(stay.trip, stay.check_in)
 
 
+@never_cache
 @require_GET
 def calendar(request):
+    hidden_kinds = _hidden_kinds(request)
     people = list(Person.objects.filter(has_filter=True))
     # Senza filtro sono tutti spuntati; "filtro" distingue il caso in cui non lo è nessuno.
     chosen = {p.pk for p in people if "filtro" not in request.GET or str(p.pk) in request.GET.getlist("chi")}
     with_past = "tutti" in request.GET
     items = [i for i in build_items(Trip.objects.prefetch_related("participants"))
-             if all(p.pk in chosen for p in i.people if p.has_filter)]
+             if all(p.pk in chosen for p in i.people if p.has_filter) and i.trip.is_visible(hidden_kinds)]
     months, hidden_past = build_calendar(items, timezone.localdate(), with_past=with_past)
     query = request.GET.copy()
     query["tutti"] = "1"
     return render(request, "viaggi/calendario.html", {
         "months": months, "past_url": f"?{query.urlencode()}" if hidden_past else "",
         "people": people, "chosen": chosen, "with_past": with_past,
+        "kinds": KINDS, "hidden_kinds": hidden_kinds,
     })
 
 

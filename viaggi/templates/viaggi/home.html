@@ -3,17 +3,19 @@
 <main class="pagina stretta">
   <header class="testata">
     <nav class="schede"><h1>Viaggi</h1><a href="{% url 'calendar' %}">Calendario</a></nav>
-    {% if upcoming or past %}<a class="btn piu" href="{% url 'trip_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg><span>Nuovo viaggio</span></a>{% endif %}
+    {% include "viaggi/_tipi.html" %}
+    {% if upcoming or past or hidden_kinds %}<a class="btn piu" href="{% url 'trip_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg><span>Nuovo viaggio</span></a>{% endif %}
   </header>
   {% for message in messages %}<p class="avviso" role="status">{{ message }}</p>{% endfor %}
+  <div id="elenco">
   {% if upcoming %}
   <ul class="viaggi">{% for trip in upcoming %}{% include "viaggi/_viaggio.html" %}{% endfor %}</ul>
   {% else %}
   <div class="vuoto">
     <img src="{% static 'viaggi/valigia.svg' %}" alt="">
-    <h2>{% if past %}Nessun viaggio in programma{% else %}Dove si va?{% endif %}</h2>
-    <p class="tenue">Crea un viaggio con date e persone, poi scegli dove dormire ogni notte.</p>
-    {% if not past %}<a class="btn" href="{% url 'trip_new' %}">Nuovo viaggio</a>{% endif %}
+    <h2>{% if past or hidden_kinds %}Nessun viaggio in programma{% else %}Dove si va?{% endif %}</h2>
+    <p class="tenue">{% if hidden_kinds %}Controlla le spunte in alto: qualche viaggio potrebbe essere nascosto.{% else %}Crea un viaggio con date e persone, poi scegli dove dormire ogni notte.{% endif %}</p>
+    {% if not past and not hidden_kinds %}<a class="btn" href="{% url 'trip_new' %}">Nuovo viaggio</a>{% endif %}
   </div>
   {% endif %}
   {% if past %}
@@ -22,5 +24,6 @@
     <ul class="viaggi">{% for trip in past %}{% include "viaggi/_viaggio.html" %}{% endfor %}</ul>
   </section>
   {% endif %}
+  </div>
 </main>
 {% endblock %}

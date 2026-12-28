@@ -15,6 +15,8 @@ Una proposta può valere per più notti di fila: se hai già scritto la stessa c
 
 Le spunte in alto dicono chi c'è: un viaggio si vede solo se sono spuntati tutti i suoi partecipanti che hanno la spunta (Gomi, Ale e Vitto). Gli ospiti non contano per il filtro, ma hanno la loro iniziale e dividono i costi. Un viaggio di soli ospiti, o senza partecipanti, si vede sempre.
 
+Ogni viaggio è di tipo ✈️ viaggio, 📸 lavoro o entrambi. Le due spunte in alto valgono per elenco e calendario e restano salvate nel browser. Nascondono soltanto: chi ha la password può rimetterle.
+
 Gli ospiti si aggiungono scrivendone il nome nel modulo del viaggio. Le persone, con il colore HEX delle iniziali e la spunta nel calendario, si gestiscono in `/admin/`: si entra con la password del sito, senza un account a parte.
 
 ## Installazione sul VPS

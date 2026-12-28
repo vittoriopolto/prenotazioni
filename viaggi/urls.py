@@ -24,6 +24,7 @@ urlpatterns = [
     path("proposte/<int:pk>/", views.stay_edit, name="stay_edit"),
     path("proposte/<int:pk>/prenotato/", views.stay_book, name="stay_book"),
     path("proposte/<int:pk>/elimina/", views.stay_delete, name="stay_delete"),
+    path("tipi/", views.kinds_save, name="kinds_save"),
     path("calendario/", views.calendar, name="calendar"),
     path("foto/<str:name>", views.photo, name="photo"),
     path("entra/", views.login, name="login"),

@@ -89,7 +89,7 @@ class PlanTests(TestCase):
 
 class ViewTests(TestCase):
     def test_create_trip(self):
-        data = {"name": "Giro in auto", "destination": "Scozia", "start": "2027-05-12", "end": "2027-05-18", "participants": [1, 3]}
+        data = {"name": "Giro in auto", "destination": "Scozia", "start": "2027-05-12", "end": "2027-05-18", "is_leisure": "on", "participants": [1, 3]}
         response = self.client.post(reverse("trip_new"), data)
         trip = Trip.objects.get()
         self.assertRedirects(response, reverse("trip", args=[trip.pk]))
@@ -102,7 +102,7 @@ class ViewTests(TestCase):
         self.assertContains(self.client.get(reverse("trip_edit", args=[trip.pk])), 'value="2027-05-12"')
 
     def test_guests_from_the_trip_form(self):
-        data = {"name": "Mare", "destination": "Elba", "start": "2027-07-01", "end": "2027-07-03"}
+        data = {"name": "Mare", "destination": "Elba", "start": "2027-07-01", "end": "2027-07-03", "is_work": "on"}
         self.client.post(reverse("trip_new"), {**data, "participants": [1], "guests": " Marco,  giulia , MARCO, gomi,"})
         trip = Trip.objects.get()
         self.assertEqual((trip.who, trip.headcount), ("Gomi, Marco, giulia", 3))
@@ -113,7 +113,7 @@ class ViewTests(TestCase):
         # Bastano gli ospiti; nei viaggi nuovi non sono già spuntati.
         self.client.post(reverse("trip_edit", args=[trip.pk]), {**data, "guests": "Marco"})
         self.assertEqual(Trip.objects.get().who, "Marco")
-        self.assertContains(self.client.get(reverse("trip_new")), " checked", count=3)
+        self.assertContains(self.client.get(reverse("trip_new")), " checked", count=4)
         page = self.client.post(reverse("trip_edit", args=[trip.pk]), {**data, "guests": "x" * 41})
         self.assertContains(page, "troppo lungo")
         self.assertEqual(Person.objects.count(), 5)
@@ -188,7 +188,7 @@ class ViewTests(TestCase):
         with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=Path(folder)):
             raw = io.BytesIO()
             Image.new("RGB", (3000, 1000), "teal").save(raw, "PNG")
-            data = {"name": "Estate", "destination": "Mare", "start": "2027-07-01", "end": "2027-07-03", "participants": [1]}
+            data = {"name": "Estate", "destination": "Mare", "start": "2027-07-01", "end": "2027-07-03", "is_leisure": "on", "participants": [1]}
 
             def upload(content):
                 return {**data, "image": SimpleUploadedFile("a.png", content)}
@@ -275,14 +275,49 @@ class CalendarTests(TestCase):
     def test_one_day_trip_from_a_free_day(self):
         page = self.client.get(reverse("trip_new") + "?dal=2099-05-08")
         self.assertContains(page, 'value="2099-05-08"', count=2)
-        self.assertContains(page, " checked", count=3)
+        self.assertContains(page, " checked", count=4)
         self.assertEqual(self.client.get(reverse("trip_new") + "?dal=2099-02-31").status_code, 200)
         page = self.client.post(reverse("trip_new"), {
-            "name": "Terme", "destination": "Bormio", "start": "2099-05-08", "end": "2099-05-08", "participants": [2],
+            "name": "Terme", "destination": "Bormio", "start": "2099-05-08", "end": "2099-05-08", "is_leisure": "on", "participants": [2],
         }, follow=True)
         self.assertContains(page, "8 maggio 2099")
         self.assertNotContains(page, "Prenotati")
         self.assertNotContains(self.client.get("/"), "notti")
+
+
+class KindTests(TestCase):
+    def shown(self):
+        listed = self.client.get(reverse("home")).context
+        months = self.client.get(reverse("calendar")).context["months"]
+        names = {t.name for t in listed["upcoming"] + listed["past"]}
+        self.assertEqual(names, {b.item.name for m in months for b in m.boxes})
+        return names
+
+    def save(self, *kinds, **extra):
+        return self.client.post(reverse("kinds_save"), {"tipo": kinds, **extra})
+
+    def test_hidden_kinds_stay_hidden(self):
+        day = timezone.localdate() + timedelta(days=3)
+        for name, leisure, work in (("Svago", True, False), ("Set", False, True), ("Misto", True, True)):
+            make_trip(name=name, start=day, end=day, is_leisure=leisure, is_work=work)
+        self.assertEqual(self.shown(), {"Svago", "Set", "Misto"})
+        self.assertRedirects(self.save("viaggio", next="/calendario/?tutti=1"), "/calendario/?tutti=1")
+        self.assertGreater(self.client.cookies["tipi_nascosti"]["max-age"], 60 * 60 * 24 * 365)
+        self.assertEqual(self.shown(), {"Svago", "Misto"})
+        self.save("lavoro")
+        self.assertEqual(self.shown(), {"Set", "Misto"})
+        form = self.client.get(reverse("trip_new")).context["form"]
+        self.assertEqual((form["is_leisure"].value(), form["is_work"].value()), (False, True))
+        self.save()
+        self.assertEqual(self.shown(), set())
+        self.assertContains(self.client.get("/"), "Controlla le spunte")
+        self.save("viaggio", "lavoro")
+        self.assertEqual(len(self.shown()), 3)
+        self.assertRedirects(self.save(next="https://example.com/"), "/")
+
+    def test_a_kind_is_needed(self):
+        data = {"name": "X", "destination": "Y", "start": "2027-07-01", "end": "2027-07-01", "participants": [1]}
+        self.assertContains(self.client.post(reverse("trip_new"), data), "viaggio, lavoro o entrambi")
 
 
 class PersonTests(TestCase):
