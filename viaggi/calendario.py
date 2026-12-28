@@ -1,4 +1,4 @@
-"""Il calendario degli impegni: mesi, celle colorate e box, già pronti per la pagina."""
+"""Il calendario dei viaggi: mesi, celle colorate e box, già pronti per la pagina."""
 from calendar import monthrange
 from collections import namedtuple
 from datetime import date
@@ -15,7 +15,7 @@ MONTHS_AHEAD = 12
 # Una data scritta male non deve generare una pagina infinita.
 MAX_MONTHS_AHEAD, MAX_MONTHS_BACK = 60, 120
 
-Item = namedtuple("Item", "name place start end url background text")
+Item = namedtuple("Item", "name place start end url people background text")
 Cell = namedtuple("Cell", "date column classes style url label")
 Box = namedtuple("Box", "item row")
 Month = namedtuple("Month", "first cells boxes")
@@ -25,17 +25,17 @@ def _index(day):
     return day.year * 12 + day.month - 1
 
 
-def build_items(trips, events):
-    """Viaggi e impegni in ordine di data, ognuno con un colore diverso dai vicini."""
-    # Il colore parte dal numero di riga: aggiungere un impegno non ricolora tutti gli altri.
-    found = [(t.start, t.end, t.title, t.place, reverse("trip", args=[t.pk]), t.pk * 3 - 1) for t in trips]
-    found += [(e.start, e.end, e.name, e.place, reverse("event_edit", args=[e.pk]), e.pk - 1) for e in events]
+def build_items(trips):
+    """I viaggi in ordine di data, ognuno con un colore diverso dai vicini."""
+    # Il colore parte dal numero di riga: aggiungere un viaggio non ricolora tutti gli altri.
+    # Si colora prima di filtrare per persona: togliendo una spunta i colori restano quelli.
     items = []
-    for start, end, name, place, url, preferred in sorted(found):
-        near = {i.background for n, i in enumerate(items) if n >= len(items) - 2 or i.end >= start}
-        choices = [COLORS[(preferred + n) % len(COLORS)] for n in range(len(COLORS))]
+    for trip in sorted(trips, key=lambda t: (t.start, t.end, t.pk)):
+        near = {i.background for n, i in enumerate(items) if n >= len(items) - 2 or i.end >= trip.start}
+        choices = [COLORS[(trip.pk + n) % len(COLORS)] for n in range(len(COLORS))]
         color = next((c for c in choices if c[0] not in near), choices[0])
-        items.append(Item(name, place, start, end, url, *color))
+        items.append(Item(trip.title, trip.place, trip.start, trip.end, reverse("trip", args=[trip.pk]),
+                          list(trip.participants.all()), *color))
     return items
 
 
@@ -66,7 +66,7 @@ def _cell(day, column, last, today, items):
         classes.append("chiude")
     return Cell(
         day, column, " ".join(classes), style,
-        here[0].url if here else f"{reverse('event_new')}?dal={day.isoformat()}",
+        here[0].url if here else f"{reverse('trip_new')}?dal={day.isoformat()}",
         f"{date_format(day, 'j F').lower()}: {', '.join(i.name for i in here) or 'libero'}",
     )
 

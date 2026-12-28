@@ -4,10 +4,18 @@
 <main class="pagina cal">
   <header class="testata">
     <nav class="schede"><a href="{% url 'home' %}">Viaggi</a><h1>Calendario</h1></nav>
-    <a class="btn piu" href="{% url 'event_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg><span>Nuovo impegno</span></a>
+    <a class="btn piu" href="{% url 'trip_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg><span>Nuovo viaggio</span></a>
   </header>
   {% for message in messages %}<p class="avviso" role="status">{{ message }}</p>{% endfor %}
-  {% if hidden_past %}<a class="testo" href="?tutti=1">Mostra i mesi passati</a>{% endif %}
+  {% if people %}
+  <form class="scelta chi" id="chi" autocomplete="off" aria-label="Chi c'è">
+    <input type="hidden" name="filtro" value="1">{% if with_past %}<input type="hidden" name="tutti" value="1">{% endif %}
+    {% for person in people %}<label><input type="checkbox" name="chi" value="{{ person.pk }}"{% if person.pk in chosen %} checked{% endif %}><span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{{ person.name }}</label>{% endfor %}
+    <noscript><button class="btn">Filtra</button></noscript>
+  </form>
+  {% endif %}
+  <div id="mesi">
+  {% if past_url %}<a class="testo" href="{{ past_url }}">Mostra i mesi passati</a>{% endif %}
   {% for month in months %}
   <section class="mese" id="m-{{ month.first|date:'Y-m' }}">
     <header>
@@ -18,10 +26,11 @@
       <div class="sette">{% for cell in month.cells %}
         <a class="{{ cell.classes }}" href="{{ cell.url }}" tabindex="-1" aria-label="{{ cell.label }}" style="{% if forloop.first %}grid-column-start:{{ cell.column }};{% endif %}{{ cell.style }}"><span>{{ cell.date.day }}</span></a>{% endfor %}
       </div>
-      {% for box in month.boxes %}<a class="box" href="{{ box.item.url }}" style="--n:{{ box.row }};--c:{{ box.item.background }};--t:{{ box.item.text }}"><b>{{ box.item.name }}</b>{% if box.item.place %}<span>{{ box.item.place }}</span>{% endif %}</a>
+      {% for box in month.boxes %}<a class="box" href="{{ box.item.url }}" style="--n:{{ box.row }};--c:{{ box.item.background }};--t:{{ box.item.text }}"><span class="cosa"><b>{{ box.item.name }}</b>{% if box.item.place %}<span>{{ box.item.place }}</span>{% endif %}</span>{% if box.item.people %}<span class="iniziali">{% for person in box.item.people %}<abbr title="{{ person.name }}" style="background:{{ person.color }};color:{{ person.text }}">{{ person.initial }}</abbr>{% endfor %}</span>{% endif %}</a>
       {% endfor %}
     </div>
   </section>
   {% endfor %}
+  </div>
 </main>
 {% endblock %}

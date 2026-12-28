@@ -8,7 +8,7 @@
         {% if stay.nights > 1 %}<span><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>{{ stay.nights }} notti</span>{% endif %}
       </div>
     </div>
-    {% if stay.price is not None %}<p class="prezzo"><b>{{ stay.price|euro }}</b>{% if stay.trip.people > 1 %}<small>{{ stay.price_per_person|euro }} a persona</small>{% endif %}</p>{% endif %}
+    {% if stay.price is not None %}<p class="prezzo"><b>{{ stay.price|euro }}</b>{% if stay.trip.headcount > 1 %}<small>{{ stay.price_per_person|euro }} a persona</small>{% endif %}</p>{% endif %}
   </div>
   {% include "viaggi/_indirizzo.html" %}
   <div class="azioni">
