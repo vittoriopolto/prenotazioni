@@ -8,6 +8,7 @@
     <div>
       <h1>{{ trip.destination }}</h1>
       <div class="dati">
+        {% if trip.place %}<span><svg class="ico" aria-hidden="true"><use href="#i-mappa"/></svg>{{ trip.place }}</span>{% endif %}
         <span><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>{{ trip.dates }}</span>
         <span><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>{{ trip.nights }} nott{{ trip.nights|pluralize:"e,i" }}</span>
         <span><svg class="ico" aria-hidden="true"><use href="#i-persone"/></svg>{{ trip.people }} person{{ trip.people|pluralize:"a,e" }}</span>

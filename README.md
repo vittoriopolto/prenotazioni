@@ -4,7 +4,7 @@ Viaggi, notti e alloggi in un posto solo: per ogni giorno la città, il programm
 
 ## Come si usa
 
-1. **Nuovo viaggio**: destinazione, partenza, ritorno, persone e, se vuoi, una foto. Senza foto c'è un disegno.
+1. **Nuovo viaggio**: destinazione, luogo, partenza, ritorno, persone e, se vuoi, una foto. Senza foto c'è un disegno.
 2. Nella pagina del viaggio c'è un blocco per ogni giorno. Scrivi la città e cosa si fa: si salva da solo.
 3. Con **Proposta** aggiungi un posto dove dormire: nome, hotel o appartamento, cucina, link, indirizzo e prezzo totale. Il prezzo a persona si calcola da solo; dal link si riconoscono Booking e Airbnb. L'indirizzo si incolla a mano e apre Google Maps; senza, un hotel si cerca per nome e città.
 4. **Segna prenotato** conferma la proposta e la porta tra i prenotati, con le notti che mancano e il totale.
