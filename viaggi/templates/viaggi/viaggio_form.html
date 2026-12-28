@@ -11,7 +11,12 @@
       {% include "viaggi/_campo.html" with field=form.start %}
       {% include "viaggi/_campo.html" with field=form.end %}
     </div>
-    {% include "viaggi/_campo.html" with field=form.people %}
+    <fieldset class="campo"><legend>Partecipanti</legend>
+      <div class="scelta">
+        {% for option in form.participants %}<label>{{ option.tag }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{{ option.choice_label }}</label>{% endfor %}
+      </div>{{ form.participants.errors }}
+      <p class="aiuto">Manca qualcuno? <a href="{% url 'admin:viaggi_person_changelist' %}">Aggiungi una persona</a></p>
+    </fieldset>
     <div class="campo">
       <label for="id_image">Immagine</label>
       <img class="anteprima" alt="" {% if trip.image %}src="{% url 'photo' trip.image.name %}"{% else %}hidden{% endif %}>

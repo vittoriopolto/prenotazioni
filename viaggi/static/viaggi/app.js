@@ -58,12 +58,8 @@ const start = document.getElementById("id_start"), end = document.getElementById
 if (start && end) {
   const align = () => {
     if (!start.value) return;
-    const next = new Date(`${start.value}T00:00:00Z`);
-    if (Number.isNaN(next.getTime())) return;
-    const sameDay = "stessoGiorno" in end.dataset;
-    if (!sameDay) next.setUTCDate(next.getUTCDate() + 1);
-    end.min = next.toISOString().slice(0, 10);
-    if (sameDay && end.value < end.min) end.value = end.min;
+    end.min = start.value;
+    if (end.value < start.value) end.value = start.value;
   };
   start.addEventListener("change", align);
   align();
@@ -78,9 +74,9 @@ if (image && preview) {
 }
 
 // Calendario: ogni box sta all'altezza della sua settimana; se due si toccano, il secondo scende.
-const months = document.querySelectorAll(".corpo");
-if (months.length) {
-  const stack = () => months.forEach((month) => {
+const months = document.getElementById("mesi");
+if (months) {
+  const stack = () => months.querySelectorAll(".corpo").forEach((month) => {
     let free = 0;
     month.querySelectorAll(".box").forEach((box) => {
       box.style.top = "";
@@ -93,4 +89,23 @@ if (months.length) {
   stack();
   document.fonts.ready.then(stack);
   addEventListener("resize", stack);
+
+  // Le spunte aggiornano i mesi sul posto, senza perdere il punto in cui si era.
+  const filter = document.getElementById("chi");
+  let request;
+  filter?.addEventListener("change", async () => {
+    request?.abort();
+    request = new AbortController();
+    const url = `?${new URLSearchParams(new FormData(filter))}`;
+    try {
+      const response = await fetch(url, { signal: request.signal });
+      const page = new DOMParser().parseFromString(await response.text(), "text/html").getElementById("mesi");
+      if (!page) throw new Error(response.status);
+      months.replaceChildren(...page.childNodes);
+      history.replaceState(null, "", url);
+      stack();
+    } catch (error) {
+      if (error.name !== "AbortError") location.assign(url);
+    }
+  });
 }

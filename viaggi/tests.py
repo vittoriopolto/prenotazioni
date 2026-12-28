@@ -1,18 +1,21 @@
 import io
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
 from .forms import parse_price
 from .calendario import build_calendar, build_items
-from .models import Day, Event, Stay, Trip, build_plan
+from .models import Day, Person, Stay, Trip, build_plan
 
 
 def make_trip(**kwargs):
@@ -86,14 +89,16 @@ class PlanTests(TestCase):
 
 class ViewTests(TestCase):
     def test_create_trip(self):
-        data = {"name": "Giro in auto", "destination": "Scozia", "start": "2027-05-12", "end": "2027-05-18", "people": 4}
+        data = {"name": "Giro in auto", "destination": "Scozia", "start": "2027-05-12", "end": "2027-05-18", "participants": [1, 3]}
         response = self.client.post(reverse("trip_new"), data)
         trip = Trip.objects.get()
         self.assertRedirects(response, reverse("trip", args=[trip.pk]))
         self.assertContains(self.client.get("/"), "12 – 18 maggio 2027")
         self.assertContains(self.client.get("/"), "Giro in auto")
-        response = self.client.post(reverse("trip_new"), {**data, "end": "2027-05-12"})
-        self.assertContains(response, "Il ritorno deve essere dopo la partenza.")
+        self.assertContains(self.client.get("/"), "Gomi, Vitto")
+        response = self.client.post(reverse("trip_new"), {**data, "end": "2027-05-11"})
+        self.assertContains(response, "Il ritorno non può essere prima della partenza.")
+        self.assertContains(self.client.post(reverse("trip_new"), {**data, "participants": []}), "Scegli almeno una")
         self.assertContains(self.client.get(reverse("trip_edit", args=[trip.pk])), 'value="2027-05-12"')
 
     def test_day_saves_only_the_field_sent(self):
@@ -166,7 +171,7 @@ class ViewTests(TestCase):
         with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=Path(folder)):
             raw = io.BytesIO()
             Image.new("RGB", (3000, 1000), "teal").save(raw, "PNG")
-            data = {"name": "Estate", "destination": "Mare", "start": "2027-07-01", "end": "2027-07-03", "people": 2}
+            data = {"name": "Estate", "destination": "Mare", "start": "2027-07-01", "end": "2027-07-03", "participants": [1]}
 
             def upload(content):
                 return {**data, "image": SimpleUploadedFile("a.png", content)}
@@ -190,13 +195,12 @@ class CalendarTests(TestCase):
     today = date(2026, 12, 28)
 
     def months(self, **kwargs):
-        items = build_items(Trip.objects.all(), Event.objects.all())
-        return build_calendar(items, self.today, **kwargs)
+        return build_calendar(build_items(Trip.objects.all()), self.today, **kwargs)
 
-    def test_trips_and_events_together(self):
+    def test_boxes_and_cells(self):
         make_trip(name="Giro in auto")
         make_trip(start=date(2027, 9, 1), end=date(2027, 9, 2))
-        Event.objects.create(name="Fiera", place="Milano", start=date(2027, 5, 18), end=date(2027, 5, 19))
+        make_trip(name="Fiera", destination="Milano", start=date(2027, 5, 18), end=date(2027, 5, 19))
         months, hidden_past = self.months()
         self.assertEqual((len(months), hidden_past), (13, False))
         may = months[5]
@@ -210,39 +214,84 @@ class CalendarTests(TestCase):
         self.assertIn("doppio", may.cells[17].classes)
 
     def test_box_again_in_the_next_month(self):
-        Event.objects.create(name="Baita", start=date(2026, 12, 30), end=date(2027, 1, 2))
+        make_trip(start=date(2026, 12, 30), end=date(2027, 1, 2))
         months, _ = self.months()
         self.assertEqual([[b.row for b in m.boxes] for m in months[:3]], [[4], [0], []])
 
     def test_more_overlapping_than_colors(self):
-        for n in range(9):
-            Event.objects.create(name=str(n), start=date(2027, 1, 5), end=date(2027, 1, 6))
-        colors = [i.background for i in build_items([], Event.objects.all())]
+        for _ in range(9):
+            make_trip()
+        colors = [i.background for i in build_items(Trip.objects.all())]
         self.assertEqual((len(colors), len(set(colors[:7]))), (9, 7))
 
     def test_past_and_wrong_years(self):
-        Event.objects.create(name="Prima", start=date(2026, 10, 3), end=date(2026, 10, 3))
-        Event.objects.create(name="Errore", start=date(9999, 12, 30), end=date(9999, 12, 31))
+        make_trip(start=date(2026, 10, 3), end=date(2026, 10, 3))
+        make_trip(start=date(9999, 12, 30), end=date(9999, 12, 31))
         months, hidden_past = self.months()
         self.assertTrue(hidden_past)
         self.assertEqual((months[0].first, len(months)), (date(2026, 12, 1), 61))
         months, hidden_past = self.months(with_past=True)
         self.assertEqual((months[0].first, hidden_past), (date(2026, 10, 1), False))
 
-    def test_add_edit_delete(self):
-        page = self.client.get(reverse("event_new") + "?dal=2099-05-08")
+    def test_only_trips_whose_people_are_all_chosen(self):
+        gomi, ale, vitto = Person.objects.all()
+        self.assertEqual([p.name for p in (gomi, ale, vitto)], ["Gomi", "Ale", "Vitto"])
+        start = timezone.localdate() + timedelta(days=5)
+        for name, people in {"Tre": [gomi, ale, vitto], "Due": [gomi, ale], "Uno": [vitto], "Nessuno": []}.items():
+            make_trip(name=name, start=start, end=start).participants.set(people)
+
+        def shown(query=""):
+            page = self.client.get(reverse("calendar") + query)
+            return {b.item.name for m in page.context["months"] for b in m.boxes}
+
+        self.assertEqual(shown(), {"Tre", "Due", "Uno", "Nessuno"})
+        self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={ale.pk}"), {"Due", "Nessuno"})
+        self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={vitto.pk}"), {"Uno", "Nessuno"})
+        self.assertEqual(shown("?filtro=1&chi=x"), {"Nessuno"})
+
+    def test_one_day_trip_from_a_free_day(self):
+        page = self.client.get(reverse("trip_new") + "?dal=2099-05-08")
         self.assertContains(page, 'value="2099-05-08"', count=2)
-        self.assertEqual(self.client.get(reverse("event_new") + "?dal=2099-02-31").status_code, 200)
-        data = {"name": "Terme", "place": "Bormio", "start": "2099-05-08", "end": "2099-05-07"}
-        self.assertContains(self.client.post(reverse("event_new"), data), "prima dell’inizio")
-        response = self.client.post(reverse("event_new"), {**data, "end": "2099-05-08"})
-        self.assertRedirects(response, reverse("calendar") + "#m-2099-05")
-        event = Event.objects.get()
-        self.client.post(reverse("event_edit", args=[event.pk]), {**data, "end": "2099-05-09"})
-        event.refresh_from_db()
-        self.assertEqual(event.end, date(2099, 5, 9))
-        self.assertContains(self.client.post(reverse("event_delete", args=[event.pk]), follow=True), "Terme: impegno eliminato.")
-        self.assertFalse(Event.objects.exists())
+        self.assertContains(page, " checked", count=3)
+        self.assertEqual(self.client.get(reverse("trip_new") + "?dal=2099-02-31").status_code, 200)
+        page = self.client.post(reverse("trip_new"), {
+            "name": "Terme", "destination": "Bormio", "start": "2099-05-08", "end": "2099-05-08", "participants": [2],
+        }, follow=True)
+        self.assertContains(page, "8 maggio 2099")
+        self.assertNotContains(page, "Prenotati")
+        self.assertNotContains(self.client.get("/"), "notti")
+
+
+class PersonTests(TestCase):
+    def test_admin_without_account(self):
+        add = reverse("admin:viaggi_person_add")
+        self.assertContains(self.client.post(add, {"name": "Lu", "color": "rosso"}), "Scrivi un colore HEX")
+        self.assertRedirects(self.client.post(add, {"name": "Lu", "color": "#FFE066"}), reverse("admin:viaggi_person_changelist"))
+        person = Person.objects.get(name="Lu")
+        self.assertEqual((person.initial, person.text), ("L", "#17343b"))
+        change = reverse("admin:viaggi_person_change", args=[person.pk])
+        self.client.post(change, {"name": "Lu", "color": "#000000"})
+        person.refresh_from_db()
+        self.assertEqual(person.text, "#fff")
+        trip = make_trip()
+        trip.participants.add(person)
+        self.client.post(reverse("admin:viaggi_person_delete", args=[person.pk]), {"post": "yes"})
+        self.assertEqual((Person.objects.count(), Trip.objects.count()), (3, 1))
+
+
+class OldDataTests(TransactionTestCase):
+    def test_events_become_trips(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([("viaggi", "0005_trip_name")])
+        old = executor.loader.project_state([("viaggi", "0005_trip_name")]).apps
+        day = date(2027, 6, 5)
+        old.get_model("viaggi", "Trip").objects.create(destination="Scozia", start=day, end=day, people=4)
+        old.get_model("viaggi", "Event").objects.create(name="Comunione", place="Bergamo", start=day, end=day)
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        trips = Trip.objects.order_by("pk")
+        self.assertEqual([(t.title, t.place, t.who) for t in trips],
+                         [("Scozia", "", "4 persone"), ("Comunione", "Bergamo", "")])
 
 
 @override_settings(PRENOTAZIONI_PASSWORD="viaT")
@@ -254,6 +303,7 @@ class PasswordTests(TestCase):
         trip = make_trip()
         page = reverse("trip", args=[trip.pk])
         self.assertRedirects(self.client.get("/"), "/entra/")
+        self.assertRedirects(self.client.get("/admin/"), "/entra/?next=%2Fadmin%2F")
         self.assertRedirects(self.client.get(page), f"/entra/?next=%2Fviaggi%2F{trip.pk}%2F")
         self.assertRedirects(self.client.get("/foto/x.jpg"), "/entra/?next=%2Ffoto%2Fx.jpg")
         self.client.post(reverse("trip_delete", args=[trip.pk]))

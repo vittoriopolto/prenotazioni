@@ -15,8 +15,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .accesso import is_open, try_password
 from .calendario import build_calendar, build_items
-from .forms import DayForm, EventForm, StayForm, TripForm
-from .models import Day, Event, Stay, Trip, build_plan
+from .forms import DayForm, StayForm, TripForm
+from .models import Day, Person, Stay, Trip, build_plan
 
 
 def _to_night(trip, date):
@@ -28,7 +28,7 @@ def _to_night(trip, date):
 @require_GET
 def home(request):
     today = timezone.localdate()
-    trips = list(Trip.objects.prefetch_related("stays"))
+    trips = list(Trip.objects.prefetch_related("stays", "participants"))
     return render(request, "viaggi/home.html", {
         "upcoming": [t for t in trips if t.end >= today],
         "past": [t for t in reversed(trips) if t.end < today],
@@ -37,19 +37,24 @@ def home(request):
 
 @require_GET
 def trip(request, pk):
-    trip = get_object_or_404(Trip.objects.prefetch_related("days", "stays"), pk=pk)
+    trip = get_object_or_404(Trip.objects.prefetch_related("days", "stays", "participants"), pk=pk)
     plan = build_plan(trip)
     return render(request, "viaggi/viaggio.html", {
         "trip": trip,
         "plan": plan,
-        "per_person": plan.total / trip.people,
+        "per_person": plan.total / trip.headcount if trip.headcount else None,
         "unpriced": any(s.price is None for s in plan.booked),
     })
 
 
 def trip_edit(request, pk=None):
     trip = get_object_or_404(Trip, pk=pk) if pk else None
-    form = TripForm(request.POST or None, request.FILES or None, instance=trip)
+    try:
+        day = parse_date(request.GET.get("dal", ""))
+    except ValueError:  # formato giusto ma giorno inesistente
+        day = None
+    initial = {"start": day, "end": day} if day and not trip else None
+    form = TripForm(request.POST or None, request.FILES or None, instance=trip, initial=initial)
     if request.method == "POST" and form.is_valid():
         return redirect("trip", pk=form.save().pk)
     # Con un errore l'istanza ha già i valori sbagliati del modulo: il titolo usa quelli veri.
@@ -135,37 +140,19 @@ def stay_delete(request, pk):
 
 @require_GET
 def calendar(request):
-    items = build_items(Trip.objects.all(), Event.objects.all())
-    months, hidden_past = build_calendar(items, timezone.localdate(), with_past="tutti" in request.GET)
-    return render(request, "viaggi/calendario.html", {"months": months, "hidden_past": hidden_past})
-
-
-def _to_month(date):
-    """Torna al calendario, sul mese dell'impegno appena toccato."""
-    today = timezone.localdate()
-    past = "?tutti=1" if (date.year, date.month) < (today.year, today.month) else ""
-    return redirect(f"{reverse('calendar')}{past}#m-{date:%Y-%m}")
-
-
-def event_edit(request, pk=None):
-    event = get_object_or_404(Event, pk=pk) if pk else None
-    try:
-        day = parse_date(request.GET.get("dal", ""))
-    except ValueError:  # formato giusto ma giorno inesistente
-        day = None
-    initial = {"start": day, "end": day} if day and not event else None
-    form = EventForm(request.POST or None, instance=event, initial=initial)
-    if request.method == "POST" and form.is_valid():
-        return _to_month(form.save().start)
-    return render(request, "viaggi/impegno_form.html", {"form": form, "event": event})
-
-
-@require_POST
-def event_delete(request, pk):
-    event = get_object_or_404(Event, pk=pk)
-    event.delete()
-    messages.success(request, f"{event.name}: impegno eliminato.")
-    return _to_month(event.start)
+    people = list(Person.objects.all())
+    # Senza filtro sono tutti spuntati; "filtro" distingue il caso in cui non lo è nessuno.
+    chosen = {p.pk for p in people if "filtro" not in request.GET or str(p.pk) in request.GET.getlist("chi")}
+    with_past = "tutti" in request.GET
+    items = [i for i in build_items(Trip.objects.prefetch_related("participants"))
+             if all(p.pk in chosen for p in i.people)]
+    months, hidden_past = build_calendar(items, timezone.localdate(), with_past=with_past)
+    query = request.GET.copy()
+    query["tutti"] = "1"
+    return render(request, "viaggi/calendario.html", {
+        "months": months, "past_url": f"?{query.urlencode()}" if hidden_past else "",
+        "people": people, "chosen": chosen, "with_past": with_past,
+    })
 
 
 @require_GET

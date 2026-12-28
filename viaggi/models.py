@@ -4,7 +4,7 @@ from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode, urlsplit
 
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.utils.formats import date_format
 
@@ -14,6 +14,8 @@ SCENES = ("montagne", "mare", "borgo")
 
 def date_range(start, end):
     """12 – 18 maggio 2027, ripetendo mese e anno solo quando cambiano."""
+    if start == end:
+        return date_format(start, "j F Y").lower()
     if start.year != end.year:
         first = "j F Y"
     elif start.month != end.month:
@@ -23,6 +25,35 @@ def date_range(start, end):
     return f"{date_format(start, first)} – {date_format(end, 'j F Y')}".lower()
 
 
+class Person(models.Model):
+    """Chi può partecipare ai viaggi. Si gestisce da /admin."""
+
+    name = models.CharField("Nome", max_length=40, unique=True)
+    color = models.CharField(
+        "Colore", max_length=7, help_text="Codice HEX, per esempio #1d4ed8",
+        validators=[RegexValidator(r"^#[0-9a-fA-F]{6}\Z", "Scrivi un colore HEX, per esempio #1d4ed8.")],
+    )
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "partecipante"
+        verbose_name_plural = "partecipanti"
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def initial(self):
+        return self.name[:1].upper()
+
+    @property
+    def text(self):
+        """Bianco o scuro, quello che si legge meglio sul colore scelto."""
+        channels = [int(self.color[n:n + 2], 16) / 255 for n in (1, 3, 5)]
+        red, green, blue = (c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in channels)
+        return "#fff" if .2126 * red + .7152 * green + .0722 * blue < .2 else "#17343b"
+
+
 class Trip(models.Model):
     # Vuoto solo nei viaggi creati prima che esistesse: lì si vede la destinazione.
     name = models.CharField("Nome", max_length=80)
@@ -30,9 +61,9 @@ class Trip(models.Model):
     image = models.ImageField("Immagine", blank=True)
     start = models.DateField("Partenza")
     end = models.DateField("Ritorno")
-    people = models.PositiveSmallIntegerField(
-        "Persone", default=2, validators=[MinValueValidator(1), MaxValueValidator(50)],
-    )
+    participants = models.ManyToManyField(Person, verbose_name="Partecipanti", related_name="trips")
+    # Solo nei viaggi creati prima dei partecipanti: quante persone erano.
+    people = models.PositiveSmallIntegerField(null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -49,6 +80,18 @@ class Trip(models.Model):
     def place(self):
         """La destinazione, se non fa già da titolo."""
         return self.destination if self.name else ""
+
+    @property
+    def headcount(self):
+        return len(self.participants.all()) or self.people
+
+    @property
+    def who(self):
+        """I nomi, o il vecchio numero di persone se nessuno li ha ancora scelti."""
+        names = ", ".join(p.name for p in self.participants.all())
+        if names or not self.people:
+            return names
+        return f"{self.people} person{'a' if self.people == 1 else 'e'}"
 
     @property
     def nights(self):
@@ -130,9 +173,9 @@ class Stay(models.Model):
 
     @property
     def price_per_person(self):
-        if self.price is None:
+        if self.price is None or not self.trip.headcount:
             return None
-        return (self.price / self.trip.people).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        return (self.price / self.trip.headcount).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
     @property
     def host(self):
@@ -175,22 +218,6 @@ class Stay(models.Model):
 
     def covers(self, date):
         return self.check_in <= date < self.check_out
-
-
-class Event(models.Model):
-    """Un impegno nel calendario: solo cosa, dove e quando."""
-
-    name = models.CharField("Nome", max_length=80)
-    place = models.CharField("Luogo", max_length=80, blank=True)
-    start = models.DateField("Dal")
-    end = models.DateField("Al")
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["start", "end", "pk"]
-
-    def __str__(self):
-        return self.name
 
 
 DayPlan = namedtuple("DayPlan", "number date next city notes is_night booked options continuing")

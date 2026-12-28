@@ -1,3 +1,5 @@
 from django.urls import include, path
 
-urlpatterns = [path("", include("viaggi.urls"))]
+from viaggi.admin import site
+
+urlpatterns = [path("admin/", site.urls), path("", include("viaggi.urls"))]

@@ -10,8 +10,8 @@
       <div class="dati">
         {% if trip.place %}<span><svg class="ico" aria-hidden="true"><use href="#i-mappa"/></svg>{{ trip.place }}</span>{% endif %}
         <span><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>{{ trip.dates }}</span>
-        <span><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>{{ trip.nights }} nott{{ trip.nights|pluralize:"e,i" }}</span>
-        <span><svg class="ico" aria-hidden="true"><use href="#i-persone"/></svg>{{ trip.people }} person{{ trip.people|pluralize:"a,e" }}</span>
+        {% if trip.nights %}<span><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>{{ trip.nights }} nott{{ trip.nights|pluralize:"e,i" }}</span>{% endif %}
+        {% if trip.who %}<span><svg class="ico" aria-hidden="true"><use href="#i-persone"/></svg>{{ trip.who }}</span>{% endif %}
       </div>
     </div>
     <a class="btn chiaro" href="{% url 'trip_edit' trip.pk %}">Modifica</a>
@@ -25,7 +25,7 @@
   {% endif %}
 
   <div class="colonne">
-    <aside class="memo" aria-labelledby="prenotati">
+    {% if trip.nights %}<aside class="memo" aria-labelledby="prenotati">
       <h2 id="prenotati">Prenotati</h2>
       <nav class="lune" aria-label="Notti">
         {% for day in plan.days %}{% if day.is_night %}<a href="#g-{{ day.date|date:'Y-m-d' }}"{% if day.date not in plan.missing %} class="si"{% endif %}><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg><span class="sr">Notte del </span>{{ day.date|date:"j" }}<span class="sr">{% if day.date in plan.missing %} da prenotare{% else %} prenotata{% endif %}</span></a>{% endif %}{% endfor %}
@@ -39,9 +39,9 @@
         {% include "viaggi/_sito.html" %}
       </li>{% endfor %}</ul>
       <p class="totale"><span>Totale</span><b>{{ plan.total|euro }}</b></p>
-      <p class="tenue">{% if trip.people > 1 %}{{ per_person|euro }} a persona{% endif %}{% if unpriced %}<br>Manca il prezzo di qualche alloggio.{% endif %}</p>
+      <p class="tenue">{% if trip.headcount > 1 %}{{ per_person|euro }} a persona{% endif %}{% if unpriced %}<br>Manca il prezzo di qualche alloggio.{% endif %}</p>
       {% endif %}
-    </aside>
+    </aside>{% endif %}
 
     <ol class="giorni">
       {% for day in plan.days %}
@@ -49,7 +49,7 @@
         <div class="data">{{ day.date|date:"D"|lower }}<b>{{ day.date|date:"j" }}</b>{{ day.date|date:"M"|lower }}</div>
         <div>
           <form class="appunti" method="post" action="{% url 'day_save' trip.pk day.date %}">{% csrf_token %}
-            <div class="sopra"><span>Giorno {{ day.number }}{% if not day.is_night %}, si torna{% endif %}</span><span class="salvato" role="status"></span></div>
+            <div class="sopra"><span>Giorno {{ day.number }}{% if trip.nights and not day.is_night %}, si torna{% endif %}</span><span class="salvato" role="status"></span></div>
             <input name="city" value="{{ day.city }}" maxlength="80" list="citta" autocomplete="off" enterkeyhint="done" aria-label="Città" placeholder="{% if day.is_night %}In che città si dorme?{% else %}Dove sei?{% endif %}">
             <textarea name="notes" rows="1" maxlength="5000" aria-label="Programma del giorno" placeholder="Cosa si fa oggi?">{{ day.notes }}</textarea>
             <noscript><button class="testo">Salva</button></noscript>

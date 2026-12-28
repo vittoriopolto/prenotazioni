@@ -8,7 +8,7 @@ from django.core.files.base import ContentFile
 from django.utils.formats import date_format
 from PIL import Image, ImageOps
 
-from .models import MAX_NIGHTS, Day, Event, Stay, Trip
+from .models import MAX_NIGHTS, Day, Person, Stay, Trip
 
 IMAGE_SIZE = (1600, 1600)
 MAX_UPLOAD = 15 * 1024 * 1024
@@ -44,14 +44,21 @@ class TripForm(forms.ModelForm):
 
     class Meta:
         model = Trip
-        fields = ["name", "destination", "start", "end", "people"]
+        fields = ["name", "destination", "start", "end", "participants"]
         widgets = {
             "name": forms.TextInput(attrs={"placeholder": "Vacanze di maggio", "autocomplete": "off"}),
             "destination": forms.TextInput(attrs={"placeholder": "Scozia", "autocomplete": "off"}),
             "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "people": forms.NumberInput(attrs={"inputmode": "numeric"}),
+            "participants": forms.CheckboxSelectMultiple,
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields["participants"]
+        field.error_messages["required"] = "Scegli almeno una persona."
+        if not self.instance.pk:
+            self.initial.setdefault("participants", list(Person.objects.all()))
 
     def clean_image(self):
         upload = self.cleaned_data["image"]
@@ -68,8 +75,8 @@ class TripForm(forms.ModelForm):
         data = super().clean()
         start, end = data.get("start"), data.get("end")
         if start and end:
-            if end <= start:
-                self.add_error("end", "Il ritorno deve essere dopo la partenza.")
+            if end < start:
+                self.add_error("end", "Il ritorno non può essere prima della partenza.")
             elif (end - start).days > MAX_NIGHTS:
                 self.add_error("end", f"Un viaggio può durare al massimo {MAX_NIGHTS} notti.")
         return data
@@ -83,29 +90,6 @@ class TripForm(forms.ModelForm):
         if new and old:
             trip.image.storage.delete(old)
         return trip
-
-
-class EventForm(forms.ModelForm):
-    class Meta:
-        model = Event
-        fields = ["name", "place", "start", "end"]
-        widgets = {
-            "name": forms.TextInput(attrs={"autocomplete": "off"}),
-            "place": forms.TextInput(attrs={"autocomplete": "off"}),
-            "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            # Un impegno può durare un giorno solo.
-            "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "data-stesso-giorno": ""}),
-        }
-
-    def clean(self):
-        data = super().clean()
-        start, end = data.get("start"), data.get("end")
-        if start and end:
-            if end < start:
-                self.add_error("end", "La fine non può essere prima dell’inizio.")
-            elif (end - start).days > 366:
-                self.add_error("end", "Un impegno può durare al massimo un anno.")
-        return data
 
 
 class DayForm(forms.ModelForm):
