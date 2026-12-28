@@ -8,7 +8,7 @@ from django.core.files.base import ContentFile
 from django.utils.formats import date_format
 from PIL import Image, ImageOps
 
-from .models import MAX_NIGHTS, Day, Stay, Trip
+from .models import MAX_NIGHTS, Day, Event, Stay, Trip
 
 IMAGE_SIZE = (1600, 1600)
 MAX_UPLOAD = 15 * 1024 * 1024
@@ -82,6 +82,29 @@ class TripForm(forms.ModelForm):
         if new and old:
             trip.image.storage.delete(old)
         return trip
+
+
+class EventForm(forms.ModelForm):
+    class Meta:
+        model = Event
+        fields = ["name", "place", "start", "end"]
+        widgets = {
+            "name": forms.TextInput(attrs={"autocomplete": "off"}),
+            "place": forms.TextInput(attrs={"autocomplete": "off"}),
+            "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            # Un impegno può durare un giorno solo.
+            "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "data-stesso-giorno": ""}),
+        }
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("start"), data.get("end")
+        if start and end:
+            if end < start:
+                self.add_error("end", "La fine non può essere prima dell’inizio.")
+            elif (end - start).days > 366:
+                self.add_error("end", "Un impegno può durare al massimo un anno.")
+        return data
 
 
 class DayForm(forms.ModelForm):

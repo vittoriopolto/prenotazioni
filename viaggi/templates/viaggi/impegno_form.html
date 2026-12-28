@@ -1,0 +1,25 @@
+{% extends "viaggi/base.html" %}
+{% block title %}{% if event %}Modifica impegno{% else %}Nuovo impegno{% endif %}{% endblock %}
+{% block body %}
+<main class="pagina modulo">
+  <a class="indietro" href="{% url 'calendar' %}"><svg class="ico" aria-hidden="true"><use href="#i-indietro"/></svg>Calendario</a>
+  <h1>{% if event %}Modifica impegno{% else %}Nuovo impegno{% endif %}</h1>
+  <form method="post">{% csrf_token %}
+    {% include "viaggi/_campo.html" with field=form.name %}
+    {% include "viaggi/_campo.html" with field=form.place %}
+    <div class="due">
+      {% include "viaggi/_campo.html" with field=form.start %}
+      {% include "viaggi/_campo.html" with field=form.end %}
+    </div>
+    <div class="fine"><button class="btn">Salva</button></div>
+  </form>
+  {% if event %}
+  <details class="elimina"><summary>Elimina impegno</summary>
+    <form method="post" action="{% url 'event_delete' event.pk %}">{% csrf_token %}
+      <p>Non si può annullare.</p>
+      <button class="btn pericolo">Elimina definitivamente</button>
+    </form>
+  </details>
+  {% endif %}
+</main>
+{% endblock %}

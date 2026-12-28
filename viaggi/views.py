@@ -9,12 +9,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from .accesso import is_open, try_password
-from .forms import DayForm, StayForm, TripForm
-from .models import Day, Stay, Trip, build_plan
+from .calendario import build_calendar, build_items
+from .forms import DayForm, EventForm, StayForm, TripForm
+from .models import Day, Event, Stay, Trip, build_plan
 
 
 def _to_night(trip, date):
@@ -129,6 +131,41 @@ def stay_delete(request, pk):
     stay = get_object_or_404(Stay.objects.select_related("trip"), pk=pk)
     stay.delete()
     return _to_night(stay.trip, stay.check_in)
+
+
+@require_GET
+def calendar(request):
+    items = build_items(Trip.objects.all(), Event.objects.all())
+    months, hidden_past = build_calendar(items, timezone.localdate(), with_past="tutti" in request.GET)
+    return render(request, "viaggi/calendario.html", {"months": months, "hidden_past": hidden_past})
+
+
+def _to_month(date):
+    """Torna al calendario, sul mese dell'impegno appena toccato."""
+    today = timezone.localdate()
+    past = "?tutti=1" if (date.year, date.month) < (today.year, today.month) else ""
+    return redirect(f"{reverse('calendar')}{past}#m-{date:%Y-%m}")
+
+
+def event_edit(request, pk=None):
+    event = get_object_or_404(Event, pk=pk) if pk else None
+    try:
+        day = parse_date(request.GET.get("dal", ""))
+    except ValueError:  # formato giusto ma giorno inesistente
+        day = None
+    initial = {"start": day, "end": day} if day and not event else None
+    form = EventForm(request.POST or None, instance=event, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        return _to_month(form.save().start)
+    return render(request, "viaggi/impegno_form.html", {"form": form, "event": event})
+
+
+@require_POST
+def event_delete(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    event.delete()
+    messages.success(request, f"{event.name}: impegno eliminato.")
+    return _to_month(event.start)
 
 
 @require_GET

@@ -11,7 +11,8 @@ from django.urls import reverse
 from PIL import Image
 
 from .forms import parse_price
-from .models import Day, Stay, Trip, build_plan
+from .calendario import build_calendar, build_items
+from .models import Day, Event, Stay, Trip, build_plan
 
 
 def make_trip(**kwargs):
@@ -182,6 +183,62 @@ class ViewTests(TestCase):
             self.assertEqual(len(list(Path(folder).iterdir())), 1)
             self.client.post(reverse("trip_delete", args=[trip.pk]))
             self.assertEqual(list(Path(folder).iterdir()), [])
+
+
+class CalendarTests(TestCase):
+    today = date(2026, 12, 28)
+
+    def months(self, **kwargs):
+        items = build_items(Trip.objects.all(), Event.objects.all())
+        return build_calendar(items, self.today, **kwargs)
+
+    def test_trips_and_events_together(self):
+        make_trip()
+        Event.objects.create(name="Fiera", place="Milano", start=date(2027, 5, 18), end=date(2027, 5, 19))
+        months, hidden_past = self.months()
+        self.assertEqual((len(months), hidden_past), (13, False))
+        may = months[5]
+        self.assertEqual([(b.item.name, b.item.place, b.row) for b in may.boxes],
+                         [("Scozia", "Viaggio", 2), ("Fiera", "Milano", 3)])
+        self.assertNotEqual(may.boxes[0].item.background, may.boxes[1].item.background)
+        busy = [c.date.day for c in may.cells if "pieno" in c.classes]
+        self.assertEqual(busy, list(range(12, 20)))
+        self.assertIn("doppio", may.cells[17].classes)
+
+    def test_box_again_in_the_next_month(self):
+        Event.objects.create(name="Baita", start=date(2026, 12, 30), end=date(2027, 1, 2))
+        months, _ = self.months()
+        self.assertEqual([[b.row for b in m.boxes] for m in months[:3]], [[4], [0], []])
+
+    def test_more_overlapping_than_colors(self):
+        for n in range(9):
+            Event.objects.create(name=str(n), start=date(2027, 1, 5), end=date(2027, 1, 6))
+        colors = [i.background for i in build_items([], Event.objects.all())]
+        self.assertEqual((len(colors), len(set(colors[:7]))), (9, 7))
+
+    def test_past_and_wrong_years(self):
+        Event.objects.create(name="Prima", start=date(2026, 10, 3), end=date(2026, 10, 3))
+        Event.objects.create(name="Errore", start=date(9999, 12, 30), end=date(9999, 12, 31))
+        months, hidden_past = self.months()
+        self.assertTrue(hidden_past)
+        self.assertEqual((months[0].first, len(months)), (date(2026, 12, 1), 61))
+        months, hidden_past = self.months(with_past=True)
+        self.assertEqual((months[0].first, hidden_past), (date(2026, 10, 1), False))
+
+    def test_add_edit_delete(self):
+        page = self.client.get(reverse("event_new") + "?dal=2099-05-08")
+        self.assertContains(page, 'value="2099-05-08"', count=2)
+        self.assertEqual(self.client.get(reverse("event_new") + "?dal=2099-02-31").status_code, 200)
+        data = {"name": "Terme", "place": "Bormio", "start": "2099-05-08", "end": "2099-05-07"}
+        self.assertContains(self.client.post(reverse("event_new"), data), "prima dell’inizio")
+        response = self.client.post(reverse("event_new"), {**data, "end": "2099-05-08"})
+        self.assertRedirects(response, reverse("calendar") + "#m-2099-05")
+        event = Event.objects.get()
+        self.client.post(reverse("event_edit", args=[event.pk]), {**data, "end": "2099-05-09"})
+        event.refresh_from_db()
+        self.assertEqual(event.end, date(2099, 5, 9))
+        self.assertContains(self.client.post(reverse("event_delete", args=[event.pk]), follow=True), "Terme: impegno eliminato.")
+        self.assertFalse(Event.objects.exists())
 
 
 @override_settings(PRENOTAZIONI_PASSWORD="viaT")

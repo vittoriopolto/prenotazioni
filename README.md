@@ -11,6 +11,8 @@ Viaggi, notti e alloggi in un posto solo: per ogni giorno la città, il programm
 
 Una proposta può valere per più notti di fila: se hai già scritto la stessa città sui giorni seguenti, il numero di notti è già compilato. Se cambi le date del viaggio non si cancella niente: gli alloggi rimasti fuori vengono segnalati.
 
+**Calendario** mostra, mese per mese, i giorni impegnati: i viaggi ci sono già, gli altri impegni (nome, luogo, date) si aggiungono con **Nuovo impegno** o toccando un giorno libero. Ogni impegno ha un colore, scelto da solo, uguale nelle celle e nel box a fianco.
+
 ## Installazione sul VPS
 
 Serve un VPS Ubuntu o Debian con Python 3.10 o superiore e Caddy come servizio di sistema. Punta `prenotazioni.phvitto.app` al VPS, poi:

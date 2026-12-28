@@ -166,6 +166,22 @@ class Stay(models.Model):
         return self.check_in <= date < self.check_out
 
 
+class Event(models.Model):
+    """Un impegno nel calendario: solo cosa, dove e quando."""
+
+    name = models.CharField("Nome", max_length=80)
+    place = models.CharField("Luogo", max_length=80, blank=True)
+    start = models.DateField("Dal")
+    end = models.DateField("Al")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["start", "end", "pk"]
+
+    def __str__(self):
+        return self.name
+
+
 DayPlan = namedtuple("DayPlan", "number date next city notes is_night booked options continuing")
 Plan = namedtuple("Plan", "days booked missing total outside cities")
 
