@@ -74,38 +74,51 @@ if (image && preview) {
 }
 
 // Calendario: ogni box sta all'altezza della sua settimana; se due si toccano, il secondo scende.
-const months = document.getElementById("mesi");
-if (months) {
-  const stack = () => months.querySelectorAll(".corpo").forEach((month) => {
-    let free = 0;
-    month.querySelectorAll(".box").forEach((box) => {
-      box.style.top = "";
-      const top = Math.max(box.offsetTop, free);
-      box.style.top = `${top}px`;
-      free = top + box.offsetHeight + 5;
-    });
-    month.style.minHeight = `${free}px`;
+const stack = () => document.querySelectorAll(".corpo").forEach((month) => {
+  let free = 0;
+  month.querySelectorAll(".box").forEach((box) => {
+    box.style.top = "";
+    const top = Math.max(box.offsetTop, free);
+    box.style.top = `${top}px`;
+    free = top + box.offsetHeight + 5;
   });
-  stack();
-  document.fonts.ready.then(stack);
-  addEventListener("resize", stack);
+  month.style.minHeight = `${free}px`;
+});
+stack();
+document.fonts.ready.then(stack);
+addEventListener("resize", stack);
 
-  // Le spunte aggiornano i mesi sul posto, senza perdere il punto in cui si era.
-  const filter = document.getElementById("chi");
-  let request;
-  filter?.addEventListener("change", async () => {
-    request?.abort();
-    request = new AbortController();
-    const url = `?${new URLSearchParams(new FormData(filter))}`;
+// Le spunte aggiornano mesi ed elenco sul posto, senza perdere il punto in cui si era.
+const content = document.querySelector("#mesi, #elenco");
+const people = document.getElementById("chi"), kinds = document.getElementById("tipi");
+let request;
+async function refresh(url) {
+  request?.abort();
+  request = new AbortController();
+  try {
+    const response = await fetch(url, { signal: request.signal });
+    const page = new DOMParser().parseFromString(await response.text(), "text/html").getElementById(content.id);
+    if (!page) throw new Error(response.status);
+    content.replaceChildren(...page.childNodes);
+    history.replaceState(null, "", url);
+    stack();
+  } catch (error) {
+    if (error.name !== "AbortError") location.assign(url);
+  }
+}
+people?.addEventListener("change", () => refresh(`?${new URLSearchParams(new FormData(people))}`));
+
+// Viaggio e lavoro: la scelta resta salvata in questo browser. Un invio alla volta, in ordine.
+let saving = Promise.resolve();
+kinds?.addEventListener("change", () => {
+  const body = new FormData(kinds);
+  saving = saving.then(async () => {
     try {
-      const response = await fetch(url, { signal: request.signal });
-      const page = new DOMParser().parseFromString(await response.text(), "text/html").getElementById("mesi");
-      if (!page) throw new Error(response.status);
-      months.replaceChildren(...page.childNodes);
-      history.replaceState(null, "", url);
-      stack();
-    } catch (error) {
-      if (error.name !== "AbortError") location.assign(url);
+      const response = await fetch(kinds.action, { method: "POST", body, redirect: "manual" });
+      if (response.type !== "opaqueredirect") throw new Error(response.status);
+      await refresh(location.pathname + location.search);
+    } catch {
+      kinds.submit();
     }
   });
-}
+});

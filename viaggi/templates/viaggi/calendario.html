@@ -4,6 +4,7 @@
 <main class="pagina cal">
   <header class="testata">
     <nav class="schede"><a href="{% url 'home' %}">Viaggi</a><h1>Calendario</h1></nav>
+    {% include "viaggi/_tipi.html" %}
     <a class="btn piu" href="{% url 'trip_new' %}"><svg class="ico" aria-hidden="true"><use href="#i-piu"/></svg><span>Nuovo viaggio</span></a>
   </header>
   {% for message in messages %}<p class="avviso" role="status">{{ message }}</p>{% endfor %}

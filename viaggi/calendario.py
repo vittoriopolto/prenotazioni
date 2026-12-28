@@ -15,7 +15,7 @@ MONTHS_AHEAD = 12
 # Una data scritta male non deve generare una pagina infinita.
 MAX_MONTHS_AHEAD, MAX_MONTHS_BACK = 60, 120
 
-Item = namedtuple("Item", "name place start end url people background text")
+Item = namedtuple("Item", "name place start end url people background text trip")
 Cell = namedtuple("Cell", "date column classes style url label")
 Box = namedtuple("Box", "item row")
 Month = namedtuple("Month", "first cells boxes")
@@ -35,7 +35,7 @@ def build_items(trips):
         choices = [COLORS[(trip.pk + n) % len(COLORS)] for n in range(len(COLORS))]
         color = next((c for c in choices if c[0] not in near), choices[0])
         items.append(Item(trip.title, trip.place, trip.start, trip.end, reverse("trip", args=[trip.pk]),
-                          list(trip.participants.all()), *color))
+                          list(trip.participants.all()), *color, trip))
     return items
 
 

@@ -71,9 +71,13 @@ button { cursor: pointer; touch-action: manipulation; }
 
 /* ---------- Schede in testata ---------- */
 .schede { display: flex; align-items: baseline; gap: clamp(14px, 3vw, 26px); }
-.schede > * { font: 600 clamp(26px, 6vw, 44px)/1.15 var(--titoli); letter-spacing: -.01em; }
+.schede > *, .btn.piu { white-space: nowrap; }
+.schede > * { font: 600 clamp(26px, 6vw, 40px)/1.15 var(--titoli); letter-spacing: -.01em; }
 .schede a { color: #718a90; text-decoration: none; }
 .schede a:hover { color: var(--inchiostro); }
+
+.scelta.tipi { gap: 6px; margin-left: auto; flex: none; }
+.scelta.tipi label { min-height: 44px; padding: 6px 9px; gap: 6px; font-size: 18px; line-height: 1; }
 
 /* ---------- Calendario ---------- */
 .pagina.cal { max-width: 960px; --riga: 56px; --aria: 5px; }
@@ -228,6 +232,10 @@ input[type=file]::file-selector-button { min-height: 44px; margin-right: 12px; p
   .colonne { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .memo, .giorni { grid-column: 1; grid-row: auto; }
   .memo { position: static; max-height: none; }
+}
+@media (max-width: 780px) {
+  .testata:has(.tipi) { flex-wrap: wrap; row-gap: 14px; }
+  .scelta.tipi { order: 1; width: 100%; margin: 0; gap: 8px; }
 }
 @media (max-width: 600px) {
   .btn.piu { width: 44px; padding: 0; }

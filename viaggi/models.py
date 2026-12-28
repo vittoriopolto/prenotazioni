@@ -9,6 +9,8 @@ from django.db import models
 from django.utils.formats import date_format
 
 MAX_NIGHTS = 120
+Kind = namedtuple("Kind", "key emoji label field")
+KINDS = (Kind("viaggio", "✈️", "Viaggio", "is_leisure"), Kind("lavoro", "📸", "Lavoro", "is_work"))
 SCENES = ("montagne", "mare", "borgo")
 
 
@@ -75,6 +77,9 @@ class Trip(models.Model):
     image = models.ImageField("Immagine", blank=True)
     start = models.DateField("Partenza")
     end = models.DateField("Ritorno")
+    # Uno dei due o entrambi: lo controlla il modulo.
+    is_leisure = models.BooleanField("Viaggio", default=True)
+    is_work = models.BooleanField("Lavoro", default=False)
     participants = models.ManyToManyField(Person, verbose_name="Partecipanti", related_name="trips")
     # Solo nei viaggi creati prima dei partecipanti: quante persone erano.
     people = models.PositiveSmallIntegerField(null=True, editable=False)
@@ -94,6 +99,14 @@ class Trip(models.Model):
     def place(self):
         """La destinazione, se non fa già da titolo."""
         return self.destination if self.name else ""
+
+    @property
+    def kinds(self):
+        return [k for k in KINDS if getattr(self, k.field)]
+
+    def is_visible(self, hidden_kinds):
+        """Con entrambi i tipi basta che uno dei due sia spuntato."""
+        return any(k.key not in hidden_kinds for k in self.kinds)
 
     @property
     def headcount(self):
