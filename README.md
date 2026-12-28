@@ -13,9 +13,9 @@ Una proposta può valere per più notti di fila: se hai già scritto la stessa c
 
 **Calendario** mostra, mese per mese, i giorni occupati dai viaggi, ognuno con un colore uguale nelle celle e nel box a fianco. Nel box ci sono le iniziali di chi partecipa. Toccando un giorno libero si crea un viaggio da quella data; può durare anche un giorno solo.
 
-Le spunte in alto dicono chi c'è: un viaggio si vede solo se tutti i suoi partecipanti sono spuntati. I viaggi senza partecipanti si vedono sempre.
+Le spunte in alto dicono chi c'è: un viaggio si vede solo se sono spuntati tutti i suoi partecipanti che hanno la spunta (Gomi, Ale e Vitto). Gli ospiti non contano per il filtro, ma hanno la loro iniziale e dividono i costi. Un viaggio di soli ospiti, o senza partecipanti, si vede sempre.
 
-Le persone, con il colore HEX delle iniziali, si gestiscono in `/admin/`: si entra con la password del sito, senza un account a parte.
+Gli ospiti si aggiungono scrivendone il nome nel modulo del viaggio. Le persone, con il colore HEX delle iniziali e la spunta nel calendario, si gestiscono in `/admin/`: si entra con la password del sito, senza un account a parte.
 
 ## Installazione sul VPS
 

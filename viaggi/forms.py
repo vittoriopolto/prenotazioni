@@ -5,10 +5,11 @@ from decimal import Decimal, InvalidOperation
 
 from django import forms
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils.formats import date_format
 from PIL import Image, ImageOps
 
-from .models import MAX_NIGHTS, Day, Person, Stay, Trip
+from .models import MAX_NIGHTS, Day, Person, Stay, Trip, next_color
 
 IMAGE_SIZE = (1600, 1600)
 MAX_UPLOAD = 15 * 1024 * 1024
@@ -41,6 +42,9 @@ def parse_price(text):
 
 class TripForm(forms.ModelForm):
     image = forms.FileField(label="Immagine", required=False)
+    guests = forms.CharField(label="Ospiti nuovi", required=False, max_length=500, widget=forms.TextInput(
+        attrs={"placeholder": "Marco, Giulia", "autocomplete": "off"},
+    ))
 
     class Meta:
         model = Trip
@@ -56,9 +60,23 @@ class TripForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         field = self.fields["participants"]
-        field.error_messages["required"] = "Scegli almeno una persona."
+        field.required = False  # bastano gli ospiti nuovi: si controlla in clean
         if not self.instance.pk:
-            self.initial.setdefault("participants", list(Person.objects.all()))
+            self.initial.setdefault("participants", list(Person.objects.filter(has_filter=True)))
+
+    def clean_guests(self):
+        names = [" ".join(name.split()) for name in self.cleaned_data["guests"].split(",")]
+        if any(len(name) > 40 for name in names):
+            raise forms.ValidationError("Un nome è troppo lungo: separa gli ospiti con una virgola.")
+        return [name for name in names if name]
+
+    def _guests(self):
+        """Le persone scritte a mano: chi c'è già non si crea due volte."""
+        known = {p.name.casefold(): p for p in Person.objects.all()}
+        for name in self.cleaned_data["guests"]:
+            if name.casefold() not in known:
+                known[name.casefold()] = Person.objects.create(name=name, color=next_color())
+            yield known[name.casefold()]
 
     def clean_image(self):
         upload = self.cleaned_data["image"]
@@ -73,6 +91,8 @@ class TripForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
+        if not data.get("participants") and not data.get("guests") and "guests" not in self.errors:
+            self.add_error("participants", "Scegli almeno una persona.")
         start, end = data.get("start"), data.get("end")
         if start and end:
             if end < start:
@@ -81,7 +101,9 @@ class TripForm(forms.ModelForm):
                 self.add_error("end", f"Un viaggio può durare al massimo {MAX_NIGHTS} notti.")
         return data
 
+    @transaction.atomic
     def save(self, commit=True):
+        self.cleaned_data["participants"] = {*self.cleaned_data["participants"], *self._guests()}
         old = self.instance.image.name if self.instance.image else None
         new = self.cleaned_data["image"]
         if new:

@@ -25,6 +25,15 @@ def date_range(start, end):
     return f"{date_format(start, first)} – {date_format(end, 'j F Y')}".lower()
 
 
+GUEST_COLORS = ("#c2410c", "#6d28d9", "#0369a1", "#a16207", "#475569", "#15803d", "#b91c1c", "#86198f")
+
+
+def next_color():
+    """Il colore proposto per una persona nuova: il primo che nessuno usa."""
+    used = [c.lower() for c in Person.objects.values_list("color", flat=True)]
+    return min(GUEST_COLORS, key=used.count)
+
+
 class Person(models.Model):
     """Chi può partecipare ai viaggi. Si gestisce da /admin."""
 
@@ -32,6 +41,11 @@ class Person(models.Model):
     color = models.CharField(
         "Colore", max_length=7, help_text="Codice HEX, per esempio #1d4ed8",
         validators=[RegexValidator(r"^#[0-9a-fA-F]{6}\Z", "Scrivi un colore HEX, per esempio #1d4ed8.")],
+    )
+
+    has_filter = models.BooleanField(
+        "Spunta nel calendario", default=False,
+        help_text="Senza, è un ospite: conta per i costi ma non decide quali viaggi si vedono.",
     )
 
     class Meta:

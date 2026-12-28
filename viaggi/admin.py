@@ -3,7 +3,7 @@ from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
 
-from .models import Person
+from .models import Person, next_color
 
 
 class SiteAdmin(admin.AdminSite):
@@ -26,8 +26,11 @@ site = SiteAdmin()
 @admin.register(Person, site=site)
 class PersonAdmin(admin.ModelAdmin):
     form = PersonForm
-    fields = ["name", "color"]
-    list_display = ["name", "square"]
+    fields = ["name", "color", "has_filter"]
+    list_display = ["name", "square", "has_filter"]
+
+    def get_changeform_initial_data(self, request):
+        return {"color": next_color()}
 
     @admin.display(description="Colore")
     def square(self, person):

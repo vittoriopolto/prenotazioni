@@ -101,6 +101,23 @@ class ViewTests(TestCase):
         self.assertContains(self.client.post(reverse("trip_new"), {**data, "participants": []}), "Scegli almeno una")
         self.assertContains(self.client.get(reverse("trip_edit", args=[trip.pk])), 'value="2027-05-12"')
 
+    def test_guests_from_the_trip_form(self):
+        data = {"name": "Mare", "destination": "Elba", "start": "2027-07-01", "end": "2027-07-03"}
+        self.client.post(reverse("trip_new"), {**data, "participants": [1], "guests": " Marco,  giulia , MARCO, gomi,"})
+        trip = Trip.objects.get()
+        self.assertEqual((trip.who, trip.headcount), ("Gomi, Marco, giulia", 3))
+        marco, giulia = Person.objects.filter(has_filter=False)
+        self.assertNotEqual(marco.color, giulia.color)
+        make_stay(trip, check_in=date(2027, 7, 1), price=Decimal(300))
+        self.assertContains(self.client.get(reverse("trip", args=[trip.pk])), "100 € a persona")
+        # Bastano gli ospiti; nei viaggi nuovi non sono già spuntati.
+        self.client.post(reverse("trip_edit", args=[trip.pk]), {**data, "guests": "Marco"})
+        self.assertEqual(Trip.objects.get().who, "Marco")
+        self.assertContains(self.client.get(reverse("trip_new")), " checked", count=3)
+        page = self.client.post(reverse("trip_edit", args=[trip.pk]), {**data, "guests": "x" * 41})
+        self.assertContains(page, "troppo lungo")
+        self.assertEqual(Person.objects.count(), 5)
+
     def test_day_saves_only_the_field_sent(self):
         trip = make_trip()
         url = reverse("day_save", args=[trip.pk, date(2027, 5, 12)])
@@ -248,6 +265,12 @@ class CalendarTests(TestCase):
         self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={ale.pk}"), {"Due", "Nessuno"})
         self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={vitto.pk}"), {"Uno", "Nessuno"})
         self.assertEqual(shown("?filtro=1&chi=x"), {"Nessuno"})
+
+        guest = Person.objects.create(name="Marco", color="#c2410c")
+        Trip.objects.get(name="Uno").participants.add(guest)
+        self.assertEqual(self.client.get(reverse("calendar")).context["people"], [gomi, ale, vitto])
+        self.assertEqual(shown(f"?filtro=1&chi={vitto.pk}"), {"Uno", "Nessuno"})
+        self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={guest.pk}"), {"Nessuno"})
 
     def test_one_day_trip_from_a_free_day(self):
         page = self.client.get(reverse("trip_new") + "?dal=2099-05-08")
