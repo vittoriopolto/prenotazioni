@@ -6,11 +6,16 @@ from urllib.parse import urlencode, urlsplit
 
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.urls import reverse
 from django.utils.formats import date_format
 
 MAX_NIGHTS = 120
-Kind = namedtuple("Kind", "key emoji label field")
-KINDS = (Kind("viaggio", "✈️", "Viaggio", "is_leisure"), Kind("lavoro", "📸", "Lavoro", "is_work"))
+Kind = namedtuple("Kind", "key emoji image label field")
+KINDS = (
+    Kind("viaggio", "✈️", "", "Viaggio", "is_leisure"),
+    Kind("lavoro", "📸", "", "Lavoro", "is_work"),
+    Kind("chieri", "", "viaggi/chieri.png", "Chieri", "is_chieri"),
+)
 SCENES = ("montagne", "mare", "borgo")
 
 
@@ -70,7 +75,27 @@ class Person(models.Model):
         return "#fff" if .2126 * red + .7152 * green + .0722 * blue < .2 else "#17343b"
 
 
-class Trip(models.Model):
+class Entry(models.Model):
+    """Ciò che viaggi ed eventi hanno in comune: i tipi, con le loro spunte."""
+
+    class Meta:
+        abstract = True
+
+    @classmethod
+    def possible_kinds(cls):
+        names = {f.name for f in cls._meta.get_fields()}
+        return [k for k in KINDS if k.field in names]
+
+    @property
+    def kinds(self):
+        return [k for k in self.possible_kinds() if getattr(self, k.field)]
+
+    def is_visible(self, hidden_kinds):
+        """Con più tipi basta che uno sia spuntato."""
+        return any(k.key not in hidden_kinds for k in self.kinds)
+
+
+class Trip(Entry):
     # Vuoto solo nei viaggi creati prima che esistesse: lì si vede la destinazione.
     name = models.CharField("Nome", max_length=80)
     destination = models.CharField("Destinazione", max_length=80)
@@ -100,13 +125,8 @@ class Trip(models.Model):
         """La destinazione, se non fa già da titolo."""
         return self.destination if self.name else ""
 
-    @property
-    def kinds(self):
-        return [k for k in KINDS if getattr(self, k.field)]
-
-    def is_visible(self, hidden_kinds):
-        """Con entrambi i tipi basta che uno dei due sia spuntato."""
-        return any(k.key not in hidden_kinds for k in self.kinds)
+    def get_absolute_url(self):
+        return reverse("trip", args=[self.pk])
 
     @property
     def headcount(self):
@@ -142,6 +162,35 @@ class Trip(models.Model):
         """Quante notti del viaggio hanno almeno un alloggio prenotato."""
         booked = [s for s in self.stays.all() if s.booked]
         return sum(any(s.covers(d) for s in booked) for d in self.night_dates)
+
+
+class Event(Entry):
+    """Un appuntamento: sta solo nel calendario, non nell'elenco dei viaggi."""
+
+    text = models.CharField("Testo", max_length=120)
+    start = models.DateField("Dal")
+    end = models.DateField("Al")
+    is_leisure = models.BooleanField("Viaggio", default=False)
+    is_work = models.BooleanField("Lavoro", default=False)
+    is_chieri = models.BooleanField("Chieri", default=False)
+    participants = models.ManyToManyField(Person, verbose_name="Partecipanti", related_name="events")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    # Nel box c'è solo il testo.
+    place = ""
+
+    class Meta:
+        ordering = ["start", "pk"]
+
+    def __str__(self):
+        return self.text
+
+    @property
+    def title(self):
+        return self.text
+
+    def get_absolute_url(self):
+        return reverse("event_edit", args=[self.pk])
 
 
 class Day(models.Model):

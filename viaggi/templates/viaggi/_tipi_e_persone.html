@@ -1,0 +1,13 @@
+<fieldset class="campo"><legend>Tipo</legend>
+      <div class="scelta">
+        {% for kind, field in form.kind_fields %}<label>{{ field }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{% include "viaggi/_tipo.html" %} {{ kind.label }}</label>{% endfor %}
+      </div>{{ form.is_leisure.errors }}
+    </fieldset>
+    <fieldset class="campo"><legend>Partecipanti</legend>
+      <div class="scelta">
+        {% for option in form.participants %}<label>{{ option.tag }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{{ option.choice_label }}</label>{% endfor %}
+      </div>{{ form.participants.errors }}
+    </fieldset>
+    <div class="campo"><label for="id_guests">Ospiti nuovi</label>{{ form.guests }}{{ form.guests.errors }}
+      <p class="aiuto">Separa i nomi con una virgola. {{ guests_help }} Nomi e colori si cambiano in <a href="{% url 'admin:viaggi_person_changelist' %}">gestione</a>.</p>
+    </div>

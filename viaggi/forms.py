@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils.formats import date_format
 from PIL import Image, ImageOps
 
-from .models import MAX_NIGHTS, Day, Person, Stay, Trip, next_color
+from .models import MAX_NIGHTS, Day, Event, Person, Stay, Trip, next_color
 
 IMAGE_SIZE = (1600, 1600)
 MAX_UPLOAD = 15 * 1024 * 1024
@@ -40,22 +40,13 @@ def parse_price(text):
     return Decimal(text).quantize(Decimal("0.01"))
 
 
-class TripForm(forms.ModelForm):
-    image = forms.FileField(label="Immagine", required=False)
+class EntryForm(forms.ModelForm):
+    """Partecipanti, ospiti e tipi: uguali per viaggi ed eventi."""
+
+    no_kind = "Scegli almeno un tipo."
     guests = forms.CharField(label="Ospiti nuovi", required=False, max_length=500, widget=forms.TextInput(
         attrs={"placeholder": "Marco, Giulia", "autocomplete": "off"},
     ))
-
-    class Meta:
-        model = Trip
-        fields = ["name", "destination", "start", "end", "is_leisure", "is_work", "participants"]
-        widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "Vacanze di maggio", "autocomplete": "off"}),
-            "destination": forms.TextInput(attrs={"placeholder": "Scozia", "autocomplete": "off"}),
-            "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "participants": forms.CheckboxSelectMultiple,
-        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -63,6 +54,9 @@ class TripForm(forms.ModelForm):
         field.required = False  # bastano gli ospiti nuovi: si controlla in clean
         if not self.instance.pk:
             self.initial.setdefault("participants", list(Person.objects.filter(has_filter=True)))
+
+    def kind_fields(self):
+        return [(kind, self[kind.field]) for kind in self.instance.possible_kinds()]
 
     def clean_guests(self):
         names = [" ".join(name.split()) for name in self.cleaned_data["guests"].split(",")]
@@ -78,6 +72,35 @@ class TripForm(forms.ModelForm):
                 known[name.casefold()] = Person.objects.create(name=name, color=next_color())
             yield known[name.casefold()]
 
+    def clean(self):
+        data = super().clean()
+        if not data.get("participants") and not data.get("guests") and "guests" not in self.errors:
+            self.add_error("participants", "Scegli almeno una persona.")
+        if not any(data.get(kind.field) for kind in self.instance.possible_kinds()):
+            self.add_error("is_leisure", self.no_kind)
+        return data
+
+    @transaction.atomic
+    def save(self, commit=True):
+        self.cleaned_data["participants"] = {*self.cleaned_data["participants"], *self._guests()}
+        return super().save(commit)
+
+
+class TripForm(EntryForm):
+    no_kind = "Scegli viaggio, lavoro o entrambi."
+    image = forms.FileField(label="Immagine", required=False)
+
+    class Meta:
+        model = Trip
+        fields = ["name", "destination", "start", "end", "is_leisure", "is_work", "participants"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Vacanze di maggio", "autocomplete": "off"}),
+            "destination": forms.TextInput(attrs={"placeholder": "Scozia", "autocomplete": "off"}),
+            "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "participants": forms.CheckboxSelectMultiple,
+        }
+
     def clean_image(self):
         upload = self.cleaned_data["image"]
         if not upload:
@@ -91,10 +114,6 @@ class TripForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if not data.get("participants") and not data.get("guests") and "guests" not in self.errors:
-            self.add_error("participants", "Scegli almeno una persona.")
-        if not data.get("is_leisure") and not data.get("is_work"):
-            self.add_error("is_leisure", "Scegli viaggio, lavoro o entrambi.")
         start, end = data.get("start"), data.get("end")
         if start and end:
             if end < start:
@@ -105,7 +124,6 @@ class TripForm(forms.ModelForm):
 
     @transaction.atomic
     def save(self, commit=True):
-        self.cleaned_data["participants"] = {*self.cleaned_data["participants"], *self._guests()}
         old = self.instance.image.name if self.instance.image else None
         new = self.cleaned_data["image"]
         if new:
@@ -114,6 +132,28 @@ class TripForm(forms.ModelForm):
         if new and old:
             trip.image.storage.delete(old)
         return trip
+
+
+class EventForm(EntryForm):
+    class Meta:
+        model = Event
+        fields = ["text", "start", "end", "is_leisure", "is_work", "is_chieri", "participants"]
+        widgets = {
+            "text": forms.TextInput(attrs={"autocomplete": "off"}),
+            "start": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "end": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "participants": forms.CheckboxSelectMultiple,
+        }
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("start"), data.get("end")
+        if start and end:
+            if end < start:
+                self.add_error("end", "La fine non può essere prima dell’inizio.")
+            elif (end - start).days > 366:
+                self.add_error("end", "Un evento può durare al massimo un anno.")
+        return data
 
 
 class DayForm(forms.ModelForm):

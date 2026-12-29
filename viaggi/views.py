@@ -16,8 +16,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .accesso import is_open, try_password
 from .calendario import build_calendar, build_items
-from .forms import DayForm, StayForm, TripForm
-from .models import KINDS, Day, Person, Stay, Trip, build_plan
+from .forms import DayForm, EventForm, StayForm, TripForm
+from .models import KINDS, Day, Event, Person, Stay, Trip, build_plan
 
 
 def _to_night(trip, date):
@@ -35,13 +35,25 @@ def _hidden_kinds(request):
     return {k.key for k in KINDS if k.key in saved}
 
 
+def _asked_day(request):
+    """Il giorno toccato nel calendario, da mettere già nel modulo."""
+    try:
+        day = parse_date(request.GET.get("dal", ""))
+    except ValueError:  # formato giusto ma giorno inesistente
+        day = None
+    return {"start": day, "end": day} if day else {}
+
+
 @require_POST
 def kinds_save(request):
     target = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(target, allowed_hosts=None):
         target = "/"
     response = redirect(target)
-    hidden = [k.key for k in KINDS if k.key not in request.POST.getlist("tipo")]
+    # L'elenco non ha tutte le spunte del calendario: quelle che non mostra restano com'erano.
+    offered, chosen = request.POST.getlist("offerti"), request.POST.getlist("tipo")
+    before = _hidden_kinds(request)
+    hidden = [k.key for k in KINDS if (k.key not in chosen if k.key in offered else k.key in before)]
     # Lo scrive il server: Safari cancella dopo pochi giorni quelli scritti da JavaScript.
     response.set_cookie(KINDS_COOKIE, ".".join(hidden), max_age=60 * 60 * 24 * 400,
                         secure=settings.SESSION_COOKIE_SECURE, httponly=True, samesite="Lax")
@@ -52,13 +64,14 @@ def kinds_save(request):
 @never_cache
 @require_GET
 def home(request):
-    hidden_kinds = _hidden_kinds(request)
+    kinds = Trip.possible_kinds()
+    hidden_kinds = _hidden_kinds(request) & {k.key for k in kinds}
     today = timezone.localdate()
     trips = [t for t in Trip.objects.prefetch_related("stays", "participants") if t.is_visible(hidden_kinds)]
     return render(request, "viaggi/home.html", {
         "upcoming": [t for t in trips if t.end >= today],
         "past": [t for t in reversed(trips) if t.end < today],
-        "kinds": KINDS, "hidden_kinds": hidden_kinds,
+        "kinds": kinds, "hidden_kinds": hidden_kinds,
     })
 
 
@@ -76,12 +89,8 @@ def trip(request, pk):
 
 def trip_edit(request, pk=None):
     trip = get_object_or_404(Trip, pk=pk) if pk else None
-    try:
-        day = parse_date(request.GET.get("dal", ""))
-    except ValueError:  # formato giusto ma giorno inesistente
-        day = None
-    initial = {"start": day, "end": day} if day and not trip else {}
-    if not trip and _hidden_kinds(request) == {"viaggio"}:
+    initial = {} if trip else _asked_day(request)
+    if not trip and _hidden_kinds(request) & {"viaggio", "lavoro"} == {"viaggio"}:
         # Chi guarda solo il lavoro non deve veder sparire quello che ha appena creato.
         initial.update(is_leisure=False, is_work=True)
     form = TripForm(request.POST or None, request.FILES or None, instance=trip, initial=initial)
@@ -176,8 +185,9 @@ def calendar(request):
     # Senza filtro sono tutti spuntati; "filtro" distingue il caso in cui non lo è nessuno.
     chosen = {p.pk for p in people if "filtro" not in request.GET or str(p.pk) in request.GET.getlist("chi")}
     with_past = "tutti" in request.GET
-    items = [i for i in build_items(Trip.objects.prefetch_related("participants"))
-             if all(p.pk in chosen for p in i.people if p.has_filter) and i.trip.is_visible(hidden_kinds)]
+    items = [i for i in build_items(
+        Trip.objects.prefetch_related("participants"), Event.objects.prefetch_related("participants"))
+             if all(p.pk in chosen for p in i.people if p.has_filter) and i.entry.is_visible(hidden_kinds)]
     months, hidden_past = build_calendar(items, timezone.localdate(), with_past=with_past)
     query = request.GET.copy()
     query["tutti"] = "1"
@@ -186,6 +196,37 @@ def calendar(request):
         "people": people, "chosen": chosen, "with_past": with_past,
         "kinds": KINDS, "hidden_kinds": hidden_kinds,
     })
+
+
+def _to_month(date):
+    """Torna al calendario, sul mese dell'evento appena toccato."""
+    today = timezone.localdate()
+    past = "?tutti=1" if (date.year, date.month) < (today.year, today.month) else ""
+    return redirect(f"{reverse('calendar')}{past}#m-{date:%Y-%m}")
+
+
+def event_edit(request, pk=None):
+    event = get_object_or_404(Event, pk=pk) if pk else None
+    hidden_kinds = _hidden_kinds(request)
+    initial = {} if event else _asked_day(request)
+    visible = [k for k in KINDS if k.key not in hidden_kinds]
+    if not event and len(visible) == 1:
+        initial[visible[0].field] = True
+    form = EventForm(request.POST or None, instance=event, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        saved = form.save()
+        if not saved.is_visible(hidden_kinds):
+            messages.success(request, "Evento salvato. Non lo vedi perché la sua spunta in alto è tolta.")
+        return _to_month(saved.start)
+    return render(request, "viaggi/evento_form.html", {"form": form, "event": event})
+
+
+@require_POST
+def event_delete(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    event.delete()
+    messages.success(request, f"{event.text}: evento eliminato.")
+    return _to_month(event.start)
 
 
 @require_GET
