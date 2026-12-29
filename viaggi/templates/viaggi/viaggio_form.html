@@ -11,20 +11,7 @@
       {% include "viaggi/_campo.html" with field=form.start %}
       {% include "viaggi/_campo.html" with field=form.end %}
     </div>
-    <fieldset class="campo"><legend>Tipo</legend>
-      <div class="scelta">
-        <label>{{ form.is_leisure }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>✈️ Viaggio</label>
-        <label>{{ form.is_work }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>📸 Lavoro</label>
-      </div>{{ form.is_leisure.errors }}
-    </fieldset>
-    <fieldset class="campo"><legend>Partecipanti</legend>
-      <div class="scelta">
-        {% for option in form.participants %}<label>{{ option.tag }}<span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{{ option.choice_label }}</label>{% endfor %}
-      </div>{{ form.participants.errors }}
-    </fieldset>
-    <div class="campo"><label for="id_guests">Ospiti nuovi</label>{{ form.guests }}{{ form.guests.errors }}
-      <p class="aiuto">Separa i nomi con una virgola. Contano nel prezzo a persona e la prossima volta li trovi tra le spunte. Nomi e colori si cambiano in <a href="{% url 'admin:viaggi_person_changelist' %}">gestione</a>.</p>
-    </div>
+    {% include "viaggi/_tipi_e_persone.html" with guests_help="Contano nel prezzo a persona e la prossima volta li trovi tra le spunte." %}
     <div class="campo">
       <label for="id_image">Immagine</label>
       <img class="anteprima" alt="" {% if trip.image %}src="{% url 'photo' trip.image.name %}"{% else %}hidden{% endif %}>

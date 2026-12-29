@@ -11,7 +11,7 @@
         {% if trip.place %}<span><svg class="ico" aria-hidden="true"><use href="#i-mappa"/></svg>{{ trip.place }}</span>{% endif %}
         <span><svg class="ico" aria-hidden="true"><use href="#i-calendario"/></svg>{{ trip.dates }}</span>
         {% if trip.nights %}<span><svg class="ico" aria-hidden="true"><use href="#i-luna"/></svg>{{ trip.nights }} nott{{ trip.nights|pluralize:"e,i" }}</span>{% endif %}
-        {% for kind in trip.kinds %}<span><span aria-hidden="true">{{ kind.emoji }}</span>{{ kind.label }}</span>{% endfor %}
+        {% for kind in trip.kinds %}<span>{% include "viaggi/_tipo.html" %}{{ kind.label }}</span>{% endfor %}
         {% if trip.who %}<span><svg class="ico" aria-hidden="true"><use href="#i-persone"/></svg>{{ trip.who }}</span>{% endif %}
       </div>
     </div>

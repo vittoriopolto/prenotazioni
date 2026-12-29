@@ -1,5 +1,5 @@
 <form class="scelta tipi" id="tipi" method="post" action="{% url 'kinds_save' %}" autocomplete="off" aria-label="Cosa mostrare">{% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
-  {% for kind in kinds %}<label title="{{ kind.label }}"><input type="checkbox" name="tipo" value="{{ kind.key }}"{% if kind.key not in hidden_kinds %} checked{% endif %}><span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span><span aria-hidden="true">{{ kind.emoji }}</span><span class="sr">{{ kind.label }}</span></label>{% endfor %}
+  {% for kind in kinds %}<input type="hidden" name="offerti" value="{{ kind.key }}"><label title="{{ kind.label }}"><input type="checkbox" name="tipo" value="{{ kind.key }}"{% if kind.key not in hidden_kinds %} checked{% endif %}><span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{% include "viaggi/_tipo.html" %}<span class="sr">{{ kind.label }}</span></label>{% endfor %}
   <noscript><button class="btn">Mostra</button></noscript>
 </form>

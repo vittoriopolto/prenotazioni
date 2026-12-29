@@ -15,7 +15,7 @@ from PIL import Image
 
 from .forms import parse_price
 from .calendario import build_calendar, build_items
-from .models import Day, Person, Stay, Trip, build_plan
+from .models import Day, Event, Person, Stay, Trip, build_plan
 
 
 def make_trip(**kwargs):
@@ -294,7 +294,7 @@ class KindTests(TestCase):
         return names
 
     def save(self, *kinds, **extra):
-        return self.client.post(reverse("kinds_save"), {"tipo": kinds, **extra})
+        return self.client.post(reverse("kinds_save"), {"tipo": kinds, "offerti": ["viaggio", "lavoro"], **extra})
 
     def test_hidden_kinds_stay_hidden(self):
         day = timezone.localdate() + timedelta(days=3)
@@ -318,6 +318,38 @@ class KindTests(TestCase):
     def test_a_kind_is_needed(self):
         data = {"name": "X", "destination": "Y", "start": "2027-07-01", "end": "2027-07-01", "participants": [1]}
         self.assertContains(self.client.post(reverse("trip_new"), data), "viaggio, lavoro o entrambi")
+
+
+class EventTests(TestCase):
+    def test_event_only_in_the_calendar(self):
+        day = timezone.localdate() + timedelta(days=4)
+        data = {"text": "Partita in casa", "start": day, "end": day, "participants": [3], "guests": "Marco"}
+        page = self.client.get(f"{reverse('event_new')}?dal={day}")
+        self.assertContains(page, f'value="{day}"', count=2)
+        self.assertContains(page, " checked", count=3)
+        self.assertContains(self.client.post(reverse("event_new"), data), "Scegli almeno un tipo")
+        self.assertContains(self.client.post(reverse("event_new"), {**data, "is_chieri": "on", "end": day - timedelta(days=1)}),
+                            "prima dell’inizio")
+        response = self.client.post(reverse("event_new"), {**data, "is_chieri": "on"})
+        self.assertRedirects(response, f"{reverse('calendar')}#m-{day:%Y-%m}")
+        event = Event.objects.get()
+        self.assertEqual([p.name for p in event.participants.all()], ["Vitto", "Marco"])
+        self.assertNotContains(self.client.get("/"), "Partita in casa")
+        self.assertNotContains(self.client.get("/"), "chieri.png")
+
+        calendar = reverse("calendar")
+        self.assertContains(self.client.get(calendar), "Partita in casa")
+        self.assertNotContains(self.client.get(calendar + "?filtro=1&chi=1"), "Partita in casa")
+        everything = ["viaggio", "lavoro", "chieri"]
+        self.client.post(reverse("kinds_save"), {"offerti": everything, "tipo": everything[:2]})
+        self.assertNotContains(self.client.get(calendar), "Partita in casa")
+        # L'elenco dei viaggi ha solo due spunte e non tocca la terza.
+        self.client.post(reverse("kinds_save"), {"offerti": everything[:2], "tipo": ["viaggio"]})
+        self.assertEqual(self.client.get(calendar).context["hidden_kinds"], {"lavoro", "chieri"})
+        edit = reverse("event_edit", args=[event.pk])
+        self.assertContains(self.client.post(edit, {**data, "is_chieri": "on"}, follow=True), "Non lo vedi")
+        self.client.post(reverse("event_delete", args=[event.pk]))
+        self.assertFalse(Event.objects.exists())
 
 
 class PersonTests(TestCase):

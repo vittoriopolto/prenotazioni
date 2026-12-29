@@ -79,6 +79,11 @@ button { cursor: pointer; touch-action: manipulation; }
 .scelta.tipi { gap: 6px; margin-left: auto; flex: none; }
 .scelta.tipi label { min-height: 44px; padding: 6px 9px; gap: 6px; font-size: 18px; line-height: 1; }
 
+.logo { height: 26px; width: auto; display: block; mix-blend-mode: multiply; }
+.cal .testata { gap: 12px; }
+.nuovi { display: flex; gap: 8px; }
+.nuovi .btn { white-space: nowrap; padding: 8px 14px; gap: 6px; }
+
 /* ---------- Calendario ---------- */
 .pagina.cal { max-width: 960px; --riga: 56px; --aria: 5px; }
 .mese { padding-bottom: 40px; }
@@ -233,11 +238,16 @@ input[type=file]::file-selector-button { min-height: 44px; margin-right: 12px; p
   .memo, .giorni { grid-column: 1; grid-row: auto; }
   .memo { position: static; max-height: none; }
 }
+@media (max-width: 990px) {
+  .cal .testata { flex-wrap: wrap; row-gap: 14px; margin-bottom: 14px; }
+  .cal .scelta.tipi { order: 1; width: 100%; margin: 0; gap: 8px; }
+}
 @media (max-width: 780px) {
   .testata:has(.tipi) { flex-wrap: wrap; row-gap: 14px; }
   .scelta.tipi { order: 1; width: 100%; margin: 0; gap: 8px; }
 }
 @media (max-width: 600px) {
+  .nuovi { width: 100%; } .nuovi .btn { flex: 1; padding: 8px; }
   .btn.piu { width: 44px; padding: 0; }
   .btn.piu span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .pagina.cal { --riga: 46px; --aria: 4px; }
