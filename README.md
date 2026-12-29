@@ -13,7 +13,7 @@ Una proposta può valere per più notti di fila: se hai già scritto la stessa c
 
 **Calendario** mostra, mese per mese, i giorni occupati dai viaggi, ognuno con un colore uguale nelle celle e nel box a fianco. Nel box ci sono le iniziali di chi partecipa. Toccando un giorno libero si crea un viaggio da quella data; può durare anche un giorno solo.
 
-Le spunte con i nomi (Gomi, Ale e Vitto) scelgono chi cercare: si vede ciò a cui partecipano tutte le persone spuntate, da sole o con altri. Senza spunte si vede tutto. Gli ospiti non hanno la spunta, ma si vedono con la loro iniziale e dividono i costi.
+Le spunte con i nomi (Gomi, Ale e Vitto) sono tutte attive all'inizio e si vede tutto. Togliendone qualcuna restano i viaggi e gli eventi a cui partecipa almeno una delle persone spuntate; senza spunte non si vede niente. Gli ospiti non hanno la spunta, ma si vedono con la loro iniziale e dividono i costi.
 
 Con **Nuovo evento** si segna un appuntamento che sta solo nel calendario: testo, date, partecipanti e tipo (✈️, 📸 o Chieri, che ha la sua spunta tra i filtri del calendario).
 

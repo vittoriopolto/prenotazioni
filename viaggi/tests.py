@@ -264,7 +264,7 @@ class CalendarTests(TestCase):
         months, hidden_past = self.months(with_past=True)
         self.assertEqual((months[0].first, hidden_past), (date(2026, 10, 1), False))
 
-    def test_chosen_people_must_all_be_there(self):
+    def test_one_chosen_person_is_enough(self):
         gomi, ale, vitto = Person.objects.all()
         self.assertEqual([p.name for p in (gomi, ale, vitto)], ["Gomi", "Ale", "Vitto"])
         guest = Person.objects.create(name="Marco", color="#c2410c")
@@ -276,15 +276,19 @@ class CalendarTests(TestCase):
             make_trip(name=name, start=start, end=start).participants.set(people)
 
         def shown(*people):
-            page = self.client.get(reverse("calendar"), {"chi": [p.pk for p in people]})
+            page = self.client.get(reverse("calendar"), {"filtro": 1, "chi": [p.pk for p in people]})
             self.assertEqual(page.context["people"], [gomi, ale, vitto])
             return {b.item.name for m in page.context["months"] for b in m.boxes}
 
-        self.assertEqual(shown(), {"Tre", "Due", "Uno", "Ospite", "Gomi", "Nessuno"})
+        everything = {"Tre", "Due", "Uno", "Ospite", "Gomi", "Nessuno"}
+        self.assertEqual(shown(), set())
         self.assertEqual(shown(vitto), {"Tre", "Due", "Uno", "Ospite"})
-        self.assertEqual(shown(vitto, ale), {"Tre", "Due"})
-        self.assertEqual(shown(vitto, ale, gomi), {"Tre"})
-        self.assertNotContains(self.client.get(reverse("calendar")), 'name="chi" value="1" checked')
+        self.assertEqual(shown(ale), {"Tre", "Due"})
+        self.assertEqual(shown(ale, gomi), {"Tre", "Due", "Gomi"})
+        self.assertEqual(shown(vitto, ale, gomi), everything)
+        page = self.client.get(reverse("calendar"))
+        self.assertEqual({b.item.name for m in page.context["months"] for b in m.boxes}, everything)
+        self.assertContains(page, 'name="chi" value="1" checked')
 
     def test_one_day_trip_from_a_free_day(self):
         page = self.client.get(reverse("trip_new") + "?dal=2099-05-08")
@@ -353,7 +357,7 @@ class EventTests(TestCase):
 
         calendar = reverse("calendar")
         self.assertContains(self.client.get(calendar), "Partita in casa")
-        self.assertNotContains(self.client.get(calendar + "?chi=1"), "Partita in casa")
+        self.assertNotContains(self.client.get(calendar + "?filtro=1&chi=1"), "Partita in casa")
         everything = ["viaggio", "lavoro", "chieri"]
         self.client.post(reverse("kinds_save"), {"offerti": everything, "tipo": everything[:2]})
         self.assertNotContains(self.client.get(calendar), "Partita in casa")
