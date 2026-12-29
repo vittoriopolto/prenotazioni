@@ -264,27 +264,27 @@ class CalendarTests(TestCase):
         months, hidden_past = self.months(with_past=True)
         self.assertEqual((months[0].first, hidden_past), (date(2026, 10, 1), False))
 
-    def test_only_trips_whose_people_are_all_chosen(self):
+    def test_chosen_people_must_all_be_there(self):
         gomi, ale, vitto = Person.objects.all()
         self.assertEqual([p.name for p in (gomi, ale, vitto)], ["Gomi", "Ale", "Vitto"])
+        guest = Person.objects.create(name="Marco", color="#c2410c")
         start = timezone.localdate() + timedelta(days=5)
-        for name, people in {"Tre": [gomi, ale, vitto], "Due": [gomi, ale], "Uno": [vitto], "Nessuno": []}.items():
+        for name, people in {
+            "Tre": [gomi, ale, vitto], "Due": [ale, vitto], "Uno": [vitto],
+            "Ospite": [vitto, guest], "Gomi": [gomi], "Nessuno": [],
+        }.items():
             make_trip(name=name, start=start, end=start).participants.set(people)
 
-        def shown(query=""):
-            page = self.client.get(reverse("calendar") + query)
+        def shown(*people):
+            page = self.client.get(reverse("calendar"), {"chi": [p.pk for p in people]})
+            self.assertEqual(page.context["people"], [gomi, ale, vitto])
             return {b.item.name for m in page.context["months"] for b in m.boxes}
 
-        self.assertEqual(shown(), {"Tre", "Due", "Uno", "Nessuno"})
-        self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={ale.pk}"), {"Due", "Nessuno"})
-        self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={vitto.pk}"), {"Uno", "Nessuno"})
-        self.assertEqual(shown("?filtro=1&chi=x"), {"Nessuno"})
-
-        guest = Person.objects.create(name="Marco", color="#c2410c")
-        Trip.objects.get(name="Uno").participants.add(guest)
-        self.assertEqual(self.client.get(reverse("calendar")).context["people"], [gomi, ale, vitto])
-        self.assertEqual(shown(f"?filtro=1&chi={vitto.pk}"), {"Uno", "Nessuno"})
-        self.assertEqual(shown(f"?filtro=1&chi={gomi.pk}&chi={guest.pk}"), {"Nessuno"})
+        self.assertEqual(shown(), {"Tre", "Due", "Uno", "Ospite", "Gomi", "Nessuno"})
+        self.assertEqual(shown(vitto), {"Tre", "Due", "Uno", "Ospite"})
+        self.assertEqual(shown(vitto, ale), {"Tre", "Due"})
+        self.assertEqual(shown(vitto, ale, gomi), {"Tre"})
+        self.assertNotContains(self.client.get(reverse("calendar")), 'name="chi" value="1" checked')
 
     def test_one_day_trip_from_a_free_day(self):
         page = self.client.get(reverse("trip_new") + "?dal=2099-05-08")
@@ -353,7 +353,7 @@ class EventTests(TestCase):
 
         calendar = reverse("calendar")
         self.assertContains(self.client.get(calendar), "Partita in casa")
-        self.assertNotContains(self.client.get(calendar + "?filtro=1&chi=1"), "Partita in casa")
+        self.assertNotContains(self.client.get(calendar + "?chi=1"), "Partita in casa")
         everything = ["viaggio", "lavoro", "chieri"]
         self.client.post(reverse("kinds_save"), {"offerti": everything, "tipo": everything[:2]})
         self.assertNotContains(self.client.get(calendar), "Partita in casa")

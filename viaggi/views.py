@@ -182,12 +182,12 @@ def stay_delete(request, pk):
 def calendar(request):
     hidden_kinds = _hidden_kinds(request)
     people = list(Person.objects.filter(has_filter=True))
-    # Senza filtro sono tutti spuntati; "filtro" distingue il caso in cui non lo è nessuno.
-    chosen = {p.pk for p in people if "filtro" not in request.GET or str(p.pk) in request.GET.getlist("chi")}
+    # Si vede ciò a cui partecipano tutte le persone spuntate, anche con altri. Senza spunte, tutto.
+    chosen = {p.pk for p in people if str(p.pk) in request.GET.getlist("chi")}
     with_past = "tutti" in request.GET
     items = [i for i in build_items(
         Trip.objects.prefetch_related("participants"), Event.objects.prefetch_related("participants"))
-             if all(p.pk in chosen for p in i.people if p.has_filter) and i.entry.is_visible(hidden_kinds)]
+             if chosen <= {p.pk for p in i.people} and i.entry.is_visible(hidden_kinds)]
     months, hidden_past = build_calendar(items, timezone.localdate(), with_past=with_past)
     query = request.GET.copy()
     query["tutti"] = "1"
