@@ -163,6 +163,20 @@ class ViewTests(TestCase):
         self.client.post(reverse("stay_delete", args=[stay.pk]))
         self.assertFalse(Stay.objects.exists())
 
+    def test_notes(self):
+        trip = make_trip()
+        stay = make_stay(trip)
+        page = reverse("trip", args=[trip.pk])
+        self.assertNotContains(self.client.get(page), "Nota:")
+        self.client.post(reverse("stay_edit", args=[stay.pk]), {
+            "name": "Casa", "kind": "apt", "check_in": "2027-05-12", "nights": 1,
+            "address": "1 Royal Mile", "notes": "Chiavi <al bar>",
+        })
+        html = self.client.get(page).content.decode()
+        self.assertIn("<b>Nota:</b> Chiavi &lt;al bar&gt;", html)
+        self.assertLess(html.index("Appartamento</span>"), html.index("Nota:"))
+        self.assertLess(html.index("Nota:"), html.index("1 Royal Mile</span>"))
+
     def test_address_and_maps(self):
         trip = make_trip()
         Day.objects.create(trip=trip, date=date(2027, 5, 12), city="Edimburgo")

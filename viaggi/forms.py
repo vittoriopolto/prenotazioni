@@ -173,12 +173,13 @@ class StayForm(forms.ModelForm):
 
     class Meta:
         model = Stay
-        fields = ["name", "kind", "kitchen", "check_in", "nights", "link", "address", "price"]
+        fields = ["name", "kind", "kitchen", "check_in", "nights", "link", "address", "price", "notes"]
         widgets = {
             "kind": forms.RadioSelect,
             "name": forms.TextInput(attrs={"autocomplete": "off"}),
             "nights": forms.NumberInput(attrs={"inputmode": "numeric"}),
             "address": forms.TextInput(attrs={"autocomplete": "off"}),
+            "notes": forms.Textarea(attrs={"rows": 3}),
         }
 
     def __init__(self, *args, trip, **kwargs):

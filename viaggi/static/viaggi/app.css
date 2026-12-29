@@ -176,6 +176,8 @@ button { cursor: pointer; touch-action: manipulation; }
 .proposta .prezzo b { font: 600 20px/1.25 var(--titoli); }
 .proposta .prezzo small { display: block; font-size: 14px; color: var(--tenue); }
 .proposta .dati { margin-top: 4px; font-size: 15px; }
+.nota { margin-top: 8px; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+.nota b { font-weight: 600; }
 .indirizzo { margin-top: 8px; font-size: 15px; overflow-wrap: anywhere; }
 .indirizzo span { display: block; }
 .indirizzo a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--notte); font-weight: 500; }
@@ -199,11 +201,12 @@ button { cursor: pointer; touch-action: manipulation; }
 .modulo h1 { margin-bottom: 24px; font-size: clamp(28px, 6vw, 36px); }
 .campo { margin-bottom: 20px; }
 .campo > label, .campo legend { display: block; margin-bottom: 6px; font-weight: 600; }
-.campo :is(select, input:not([type=radio], [type=checkbox], [type=file])) {
+.campo :is(select, textarea, input:not([type=radio], [type=checkbox], [type=file])) {
   display: block; width: 100%; min-width: 0; min-height: 48px; padding: 8px 14px; border: 1px solid #b4c6cb; border-radius: 10px; background: #fff; appearance: none;
 }
 .campo select[name][id] { padding-right: 38px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23567077' stroke-width='2'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center / 18px; }
-.campo :is(input, select):focus { border-color: var(--notte); outline: 1px solid var(--notte); }
+.campo :is(input, select, textarea):focus { border-color: var(--notte); outline: 1px solid var(--notte); }
+.campo textarea { min-height: 96px; resize: vertical; field-sizing: content; }
 .campo .aiuto { margin-top: 6px; font-size: 14px; color: var(--tenue); }
 .campo .errorlist { margin-top: 6px; color: var(--rosso); font-weight: 500; }
 .due { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }

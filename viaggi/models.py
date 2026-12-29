@@ -224,6 +224,7 @@ class Stay(models.Model):
     name = models.CharField("Nome", max_length=120)
     kind = models.CharField("Tipologia", max_length=8, choices=Kind.choices, default=Kind.HOTEL)
     kitchen = models.BooleanField("Ha la cucina", default=False)
+    notes = models.TextField("Note", max_length=2000, blank=True)
     address = models.CharField("Indirizzo", max_length=250, blank=True)
     link = models.URLField("Link", max_length=2000, blank=True)
     price = models.DecimalField(
