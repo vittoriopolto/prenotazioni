@@ -13,7 +13,7 @@
   {% for message in messages %}<p class="avviso" role="status">{{ message }}</p>{% endfor %}
   {% if people %}
   <form class="scelta chi" id="chi" autocomplete="off" aria-label="Chi c'è">
-    {% if with_past %}<input type="hidden" name="tutti" value="1">{% endif %}
+    <input type="hidden" name="filtro" value="1">{% if with_past %}<input type="hidden" name="tutti" value="1">{% endif %}
     {% for person in people %}<label><input type="checkbox" name="chi" value="{{ person.pk }}"{% if person.pk in chosen %} checked{% endif %}><span class="spunta"><svg class="ico" aria-hidden="true"><use href="#i-si"/></svg></span>{{ person.name }}</label>{% endfor %}
     <noscript><button class="btn">Filtra</button></noscript>
   </form>
